@@ -1,0 +1,9 @@
+# A roadmap whose stages may leave their `nodes` out: the arrowheads stand alone, and a flow still wants its nodes.
+
+tests = ["tests/layout/test_roadmap.py"]
+
+[[mutant]]
+name = "a road of arrowheads alone gets a row for its nodes as well"
+file = "src/pptx_agent_maker/layout/types/bodies/roadmap.py"
+old = "    elif any(nodes):"
+new = "    elif True:"

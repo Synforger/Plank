@@ -1,0 +1,159 @@
+# The four looks, from the one place that reads them to every part that paints them,
+# and the timeline's three steps (read, measure, place).
+
+tests = ["tests/layout/test_look.py", "tests/layout/test_timeline.py", "tests/layout/test_roadmap.py", "tests/layout/test_flow.py",
+         "tests/layout/test_grounds.py", "tests/layout/test_compose.py", "tests/layout/test_theme.py"]
+
+# -- the one reader (layout/types/core/read.py) --------------------------------
+
+[[mutant]]
+name = "a tone that was written is dropped for the part's default"
+file = "src/pptx_agent_maker/layout/types/core/read.py"
+old = 'read_tone(spec, item, what, unsaid, also=also) if "tone" in item else unsaid'
+new = "unsaid"
+
+[[mutant]]
+name = "an icon that was written is not read"
+file = "src/pptx_agent_maker/layout/types/core/read.py"
+old = 'else unsaid, _icon(spec, item, what),'
+new = 'else unsaid, None,'
+
+[[mutant]]
+name = "tentative is not read"
+file = "src/pptx_agent_maker/layout/types/core/read.py"
+old = 'tentative=_flag(item, "tentative", what)'
+new = "tentative=False"
+
+[[mutant]]
+name = "strong is not read"
+file = "src/pptx_agent_maker/layout/types/core/read.py"
+old = 'strong=_flag(item, "strong", what)'
+new = "strong=False"
+
+[[mutant]]
+name = "a card written as a table loses its looks"
+file = "src/pptx_agent_maker/layout/types/core/read.py"
+old = "return Card(heading, body, style, tag=tag, align=align, bullets=bullets)"
+new = "return Card(heading, body, tag=tag, align=align, bullets=bullets)"
+
+# -- how a look is painted (layout/parts/page/) -------------------------------
+
+[[mutant]]
+name = "a tentative part keeps its ground"
+file = "src/pptx_agent_maker/layout/parts/page/_looks.py"
+old = "        if style.tentative:\n            ink = self.tone_ink(style.tone, points, bold) if self.theme.tentative_look == \"toned\" else p.muted\n            fill, outline = p.paper, ink"
+new = "        if False:\n            ink = self.tone_ink(style.tone, points, bold) if self.theme.tentative_look == \"toned\" else p.muted\n            fill, outline = p.paper, ink"
+
+[[mutant]]
+name = "a tentative part is not dashed"
+file = "src/pptx_agent_maker/layout/parts/page/_looks.py"
+old = "dashed=style.tentative, heavy=style.strong"
+new = "dashed=False, heavy=style.strong"
+
+[[mutant]]
+name = "a strong part is not heavy"
+file = "src/pptx_agent_maker/layout/parts/page/_looks.py"
+old = "dashed=style.tentative, heavy=style.strong"
+new = "dashed=style.tentative, heavy=False"
+
+[[mutant]]
+name = "a strong part keeps the edge of its ground"
+file = "src/pptx_agent_maker/layout/parts/page/_looks.py"
+old = "        if style.strong:\n"
+new = "        if False:\n"
+
+[[mutant]]
+name = "a strong tentative part takes the ink, not the grey"
+file = "src/pptx_agent_maker/layout/parts/page/_looks.py"
+old = "outline = ink if style.tentative else p.ink"
+new = "outline = p.ink"
+
+[[mutant]]
+name = "the words of a bar do not start after its icon"
+file = "src/pptx_agent_maker/layout/parts/page/_marks.py"
+old = "dashed=look.dashed, heavy=look.heavy, lead=self._lead(style.icon, size),"
+new = "dashed=look.dashed, heavy=look.heavy,"
+
+[[mutant]]
+name = "the words of an arrowhead do not start after its icon"
+file = "src/pptx_agent_maker/layout/parts/page/_marks.py"
+old = "                                 lead=self._lead(style.icon, size)))"
+new = "                                 lead=0))"
+
+[[mutant]]
+name = "an arrowhead's icon ignores the notch"
+file = "src/pptx_agent_maker/layout/parts/page/_marks.py"
+old = "rect.left + notch + self.theme.spacing.bar_pad_x"
+new = "rect.left + self.theme.spacing.bar_pad_x"
+
+[[mutant]]
+name = "a box does not move its words past its icon"
+file = "src/pptx_agent_maker/layout/parts/page/_holders.py"
+old = "inner = inner.inset(left=s.icon + s.gap_s)"
+new = "inner = inner.inset(left=0)"
+
+# -- the parts that carry a look ------------------------------------------------
+
+[[mutant]]
+name = "a card's height forgets its icon"
+file = "src/pptx_agent_maker/layout/types/core/stack.py"
+old = "tallest = max(tallest, tall, s.icon if card.style.icon else 0)"
+new = "tallest = max(tallest, tall)"
+
+[[mutant]]
+name = "a bar that names a tone is painted in its lane's"
+file = "src/pptx_agent_maker/layout/types/bodies/timeline.py"
+old = "return Style(self.style.tone or lane,"
+new = "return Style(lane,"
+
+[[mutant]]
+name = "a bar across lanes loses its looks"
+file = "src/pptx_agent_maker/layout/types/bodies/timeline.py"
+old = "                                                     style=written.style, ident=written.ident)))"
+new = "                                                     ident=written.ident)))"
+
+[[mutant]]
+name = "a bar's icon takes no room from its name"
+file = "src/pptx_agent_maker/layout/types/bodies/timeline.py"
+old = "lead = line + s.gap_s if icon else 0"
+new = "lead = 0"
+
+[[mutant]]
+name = "a bar across lanes is painted in the tone of the lane under it"
+file = "src/pptx_agent_maker/layout/types/bodies/timeline.py"
+old = "piece.style_on(packed[number].tone), size=size)"
+new = "piece.style_on(packed[number + reach - 1].tone), size=size)"
+
+# -- a legend of one name (layout/types/core/frame.py) ------------------------------
+
+[[mutant]]
+name = "a legend of one name is shown though nobody asked"
+file = "src/pptx_agent_maker/layout/types/core/frame.py"
+old = "    left_out = shown is False or not names or (len(names) == 1 and shown is None)"
+new = "    left_out = shown is False or not names"
+
+[[mutant]]
+name = "a legend of one name is left out even when asked for"
+file = "src/pptx_agent_maker/layout/types/core/frame.py"
+old = "    left_out = shown is False or not names or (len(names) == 1 and shown is None)"
+new = "    left_out = shown is False or not names or len(names) == 1"
+
+[[mutant]]
+name = "legend = false is not read"
+file = "src/pptx_agent_maker/layout/types/core/frame.py"
+old = "    left_out = shown is False or not names or (len(names) == 1 and shown is None)"
+new = "    left_out = not names or (len(names) == 1 and shown is None)"
+
+[[mutant]]
+name = "a project may name a ground after the white a panel stands on"
+file = "src/pptx_agent_maker/layout/tokens/_settings.py"
+old = "        if name == PAPER:\n            raise ThemeError("
+new = "        if False:\n            raise ThemeError("
+
+# -- the line round a light ground (= Palette.edge) ---------------------
+
+[[mutant]]
+name = "a channel past zero is cut on its own, so a ground of middling lightness gets an edge of another hue"
+file = "src/pptx_agent_maker/layout/tokens/_palette.py"
+old = "        return \"\".join(f\"{round(255 - gap * depth):02X}\" for gap in gaps)"
+new = "        return \"\".join(f\"{max(round(255 - gap * self.EDGE_DEPTH), 0):02X}\" for gap in gaps)"

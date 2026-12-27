@@ -1,0 +1,16 @@
+# A flow that runs down the page: stages top to bottom, the nodes of a stage side by side.
+
+tests = ["tests/layout/test_flow_down.py"]
+
+[[mutant]]
+name = "a direction nobody knows is read as right"
+file = "src/pptx_agent_maker/layout/types/bodies/flow.py"
+old = "    if not isinstance(direction, str) or direction not in DIRECTIONS:"
+new = "    if False:"
+
+[[mutant]]
+name = "rows aligned across stages are taken by a flow that runs down"
+file = "src/pptx_agent_maker/layout/types/bodies/flow.py"
+old = '    if "align_rows" in spec.data:'
+new = "    if False:"
+

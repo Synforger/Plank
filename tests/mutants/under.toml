@@ -1,0 +1,373 @@
+# A declared page knows the layout it sits on: the title it offers, and what it prints.
+
+tests = ["tests/deck/test_under.py"]
+
+[[mutant]]
+name = "the band runs the width of the frame whatever the layout prints"
+file = "src/pptx_agent_maker/layout/tokens/_theme.py"
+old = "            left, right = self.clear(band)\n"
+new = "            left, right = band.left, band.right\n"
+
+[[mutant]]
+name = "a logo at the right is not kept off"
+file = "src/pptx_agent_maker/layout/tokens/_theme.py"
+old = "                right = min(right, thing.left - gap)"
+new = "                pass"
+
+[[mutant]]
+name = "a logo at the left is not kept off"
+file = "src/pptx_agent_maker/layout/tokens/_theme.py"
+old = "                left = max(left, thing.right + gap)"
+new = "                pass"
+
+[[mutant]]
+name = "what is printed below the band narrows it all the same"
+file = "src/pptx_agent_maker/layout/tokens/_theme.py"
+old = "            if (thing.bottom <= band.top or band.bottom <= thing.top\n                    or thing.right"
+new = "            if (False\n                    or thing.right"
+
+[[mutant]]
+name = "a thing across the whole page is read as standing at the right"
+file = "src/pptx_agent_maker/layout/tokens/_theme.py"
+old = "            if thing.left >= middle:"
+new = "            if thing.right >= middle:"
+
+[[mutant]]
+name = "the band is settled on one line, before the title folds"
+file = "src/pptx_agent_maker/layout/tokens/_theme.py"
+old = "            lines = needed\n\n    def title_lines"
+new = "            return needed, left, right\n\n    def title_lines"
+
+[[mutant]]
+name = "the words and the sticker use the whole band"
+file = "src/pptx_agent_maker/layout/parts/page/_page.py"
+old = "clear = Rect(left, bar.top, right - left, bar.height)"
+new = "clear = bar"
+
+[[mutant]]
+name = "the line under the band runs through what the layout prints"
+file = "src/pptx_agent_maker/layout/parts/page/_page.py"
+old = "start, end = self.theme.clear(line)"
+new = "start, end = line.left, line.right"
+
+[[mutant]]
+name = "the layout is not read"
+file = "src/pptx_agent_maker/deck/build.py"
+old = "look = replace(look, under=under, palette=replace(look.palette, allowed=allowed))"
+new = "look = replace(look, palette=replace(look.palette, allowed=allowed))"
+
+[[mutant]]
+name = "the title of a cover counts as a title to write a page's title into"
+file = "src/pptx_agent_maker/deck/_internal/under.py"
+old = """_TITLE = re.compile(r'<p:ph\\b[^>]*\\btype="title"')"""
+new = """_TITLE = re.compile(r'<p:ph\\b[^>]*\\btype="(?:title|ctrTitle)"')"""
+
+[[mutant]]
+name = "a placeholder of the layout counts as something it prints"
+file = "src/pptx_agent_maker/deck/_internal/under.py"
+old = "for part in parts for shape in shapes_in(part) if draws_anything(shape)"
+new = "for part in parts for shape in shapes_in(part)"
+
+[[mutant]]
+name = "the title is written as a text box whatever the layout offers"
+file = "src/pptx_agent_maker/write/pptx/_words.py"
+old = '    titled = element.kind == "title" and theme.under.title'
+new = "    titled = False"
+
+[[mutant]]
+name = "every text on the page becomes the title placeholder"
+file = "src/pptx_agent_maker/write/pptx/_words.py"
+old = '    titled = element.kind == "title" and theme.under.title'
+new = "    titled = theme.under.title"
+
+[[mutant]]
+name = "the title carries the toolkit's colour into the placeholder"
+file = "src/pptx_agent_maker/write/pptx/_words.py"
+old = "            if titled:\n                continue\n"
+new = ""
+
+[[mutant]]
+name = "the title's insets are left to the layout"
+file = "src/pptx_agent_maker/write/pptx/_words.py"
+old = "        body.set(side, str(inset))"
+new = "        pass"
+
+[[mutant]]
+name = "the title keeps the text box's own no-fill"
+file = "src/pptx_agent_maker/write/pptx/_words.py"
+old = '    for own in ("a:prstGeom", "a:noFill"):'
+new = '    for own in ("a:prstGeom",):'
+
+[[mutant]]
+name = "a declared page's long title is said from both sides"
+file = "src/pptx_agent_maker/checks/__init__.py"
+old = "for finding in found if not (finding.check in both and finding.page in declared)]"
+new = "for finding in found]"
+
+# -- a line the layout draws across the page -------------------------------------
+
+[[mutant]]
+name = "a title that folds onto the layout's line is placed all the same"
+file = "src/pptx_agent_maker/layout/parts/page/_page.py"
+old = "            if self.theme.crossed(Rect(main.left, first + row, main.width, (lines - 1) * row)):"
+new = "            if False:"
+
+[[mutant]]
+name = "a title on one line is stopped by the line under it"
+file = "src/pptx_agent_maker/layout/parts/page/_page.py"
+old = "        if lines > 1:\n            # ⚠ **折れて増えた行が"
+new = "        if True:\n            # ⚠ **折れて増えた行が"
+
+[[mutant]]
+name = "the first line of a folded title counts as a line it folded onto"
+file = "src/pptx_agent_maker/layout/parts/page/_page.py"
+old = "            if self.theme.crossed(Rect(main.left, first + row, main.width, (lines - 1) * row)):"
+new = "            if self.theme.crossed(Rect(main.left, main.top, main.width, main.height + 4 * row)):"
+
+[[mutant]]
+name = "a short line at one side counts as a line across the page"
+file = "src/pptx_agent_maker/layout/tokens/_theme.py"
+old = "thing.top < band.bottom and band.top < thing.bottom and thing.left < middle < thing.right"
+new = "thing.top < band.bottom and band.top < thing.bottom"
+
+[[mutant]]
+name = "a connector of the layout is not read as a line"
+file = "src/pptx_agent_maker/deck/_internal/under.py"
+old = "_DRAWN = re.compile(r\"<p:(cxnSp|sp)>(.*?)</p:\\1>\", re.S)"
+new = "_DRAWN = re.compile(r\"<p:(sp)>(.*?)</p:\\1>\", re.S)"
+
+[[mutant]]
+name = "a shape with no height is not read as a line"
+file = "src/pptx_agent_maker/deck/_internal/under.py"
+old = "        if (kind == \"sp\" and width and height) or not (width or height):"
+new = "        if kind == \"sp\" or not (width or height):"
+
+[[mutant]]
+name = "a shape that says it draws no line is read as a line"
+file = "src/pptx_agent_maker/deck/_internal/under.py"
+old = "        if stroke is not None and NO_FILL.search(stroke.group(2) or \"\"):\n            continue\n"
+new = ""
+
+[[mutant]]
+name = "the layout's lines are left out of what it prints"
+file = "src/pptx_agent_maker/deck/_internal/under.py"
+old = "prints=prints + tuple(rect for _, rect in lines),"
+new = "prints=prints,"
+
+# -- the page's number -------------------------------------------------------------
+
+[[mutant]]
+name = "a layout that offers the frame is enough to number every declared page"
+file = "src/pptx_agent_maker/deck/_internal/under.py"
+old = "    frame = _NUMBER.search(parts[0]) if numbered else None"
+new = "    frame = _NUMBER.search(parts[0])"
+
+[[mutant]]
+name = "the pages of the specimen are not looked at"
+file = "src/pptx_agent_maker/deck/_internal/under.py"
+old = "for name in archive.namelist() if _PAGE.fullmatch(name))"
+new = "for name in archive.namelist() if False)"
+
+[[mutant]]
+name = "any placeholder on a page of the specimen counts as its number"
+file = "src/pptx_agent_maker/_common/archive.py"
+old = """NUMBER_FRAME = re.compile(r'<p:ph\\b([^>]*\\btype="sldNum"[^>]*?)/?>')"""
+new = """NUMBER_FRAME = re.compile(r'<p:ph\\b([^>]*?)/?>')"""
+
+[[mutant]]
+name = "the frame's name is cut down to its kind"
+file = "src/pptx_agent_maker/deck/_internal/under.py"
+old = "number=tuple(_SAID.findall(frame.group(1))) if frame else (),"
+new = "number=tuple(_SAID.findall(frame.group(1)))[:1] if frame else (),"
+
+[[mutant]]
+name = "the number is never written"
+file = "src/pptx_agent_maker/write/pptx/_deck.py"
+old = "    if theme.under.number:\n        _number(slide, theme)"
+new = "    if False:\n        _number(slide, theme)"
+
+[[mutant]]
+name = "every declared page gets a number whatever the deck does"
+file = "src/pptx_agent_maker/write/pptx/_deck.py"
+old = "    if theme.under.number:\n        _number(slide, theme)"
+new = "    if True:\n        _number(slide, theme)"
+
+[[mutant]]
+name = "the frame is always called by the shipped specimen's number"
+file = "src/pptx_agent_maker/write/pptx/_deck.py"
+old = "        held.set(name, value)"
+new = "        held.set(name, \"12\" if name == \"idx\" else value)"
+
+[[mutant]]
+name = "the number takes the id of the first shape on the page"
+file = "src/pptx_agent_maker/write/pptx/_deck.py"
+old = """id="{slide.shapes._next_shape_id}" name="Slide Number\""""
+new = """id="2" name="Slide Number\""""
+
+[[mutant]]
+name = "the number is written without the field the reader fills"
+file = "src/pptx_agent_maker/write/pptx/_deck.py"
+old = """<a:fld id="{NUMBER_FIELD}" type="slidenum">"""
+new = """<a:fld id="{NUMBER_FIELD}" type="datetime1">"""
+
+# -- where the count starts ---------------------------------------------------------
+
+[[mutant]]
+name = "the cover is counted as page 1 (the count is never moved)"
+file = "src/pptx_agent_maker/deck/__init__.py"
+old = "        if any(numbered) and not numbered[0]:\n            self._archive.count_from(0)"
+new = "        if False:\n            self._archive.count_from(0)"
+
+[[mutant]]
+name = "a deck whose first page carries its number starts at 0 all the same"
+file = "src/pptx_agent_maker/deck/__init__.py"
+old = "        if any(numbered) and not numbered[0]:"
+new = "        if any(numbered):"
+
+[[mutant]]
+name = "a deck that numbers nothing is told where to start counting"
+file = "src/pptx_agent_maker/deck/__init__.py"
+old = "        if any(numbered) and not numbered[0]:"
+new = "        if not numbered[0]:"
+
+[[mutant]]
+name = "what the specimen says about the first number is overruled"
+file = "src/pptx_agent_maker/deck/__init__.py"
+old = "        if self._archive.counts_from() is not None:\n            return\n"
+new = ""
+
+[[mutant]]
+name = "the count starts at 1 where it was meant to start at 0"
+file = "src/pptx_agent_maker/deck/__init__.py"
+old = "            self._archive.count_from(0)"
+new = "            self._archive.count_from(1)"
+
+[[mutant]]
+name = "the first number is written into the first page instead of the deck"
+file = "src/pptx_agent_maker/_common/archive.py"
+old = """            else tag[:-1] + f' firstSlideNum="{first}">'"""
+new = """            else tag"""
+
+# -- the rest of the page goes on under a line the layout left below the band --------
+
+[[mutant]]
+name = "the page starts where it always did, over the layout's line"
+file = "src/pptx_agent_maker/layout/parts/page/_page.py"
+old = "        if lower > 0:\n"
+new = "        if False:\n"
+
+[[mutant]]
+name = "the page keeps a line of its own under the title beside the layout's"
+file = "src/pptx_agent_maker/layout/parts/page/_page.py"
+old = "            self._remaining = self._remaining.inset(top=lower)\n        else:\n"
+new = "            self._remaining = self._remaining.inset(top=lower)\n        if True:\n"
+
+[[mutant]]
+name = "what reaches the lower half of the page pushes the rest under it"
+file = "src/pptx_agent_maker/layout/tokens/_theme.py"
+old = "thing.left < middle < thing.right and band.bottom < thing.bottom <= half),"
+new = "thing.left < middle < thing.right and band.bottom < thing.bottom),"
+
+[[mutant]]
+name = "a short line at one side counts as a line across the page under the title"
+file = "src/pptx_agent_maker/layout/tokens/_theme.py"
+old = "if thing.left < middle < thing.right and band.bottom < thing.bottom <= half),"
+new = "if band.bottom < thing.bottom <= half),"
+
+[[mutant]]
+name = "no gap is kept under the layout's line"
+file = "src/pptx_agent_maker/layout/tokens/_theme.py"
+old = "        return (band.bottom if lowest is None else lowest) + self.spacing.title_gap"
+new = "        return band.bottom + self.spacing.title_gap if lowest is None else lowest"
+
+[[mutant]]
+name = "the gap under the title is counted from the title's frame, not from the line under it"
+file = "src/pptx_agent_maker/layout/tokens/_theme.py"
+old = "        return (band.bottom if lowest is None else lowest) + self.spacing.title_gap"
+new = "        return band.bottom + self.spacing.title_gap"
+
+[[mutant]]
+name = "the gap under the layout's line is the small gap"
+file = "src/pptx_agent_maker/layout/tokens/_theme.py"
+old = "        return (band.bottom if lowest is None else lowest) + self.spacing.title_gap"
+new = "        return (band.bottom if lowest is None else lowest) + self.spacing.gap_s"
+
+[[mutant]]
+name = "the highest of several lines decides"
+file = "src/pptx_agent_maker/layout/tokens/_theme.py"
+old = "        lowest = max((thing.bottom for thing in self.under.prints"
+new = "        lowest = min((thing.bottom for thing in self.under.prints"
+
+[[mutant]]
+name = "the title band stays where the toolkit's margin puts it, whatever the layout's title frame says"
+file = "src/pptx_agent_maker/layout/tokens/_theme.py"
+old = "        seat = self.under.title_frame if self.under.title else None\n"
+new = "        seat = None\n"
+
+[[mutant]]
+name = "a title frame the rule runs through keeps its full height, and the rule crosses the title"
+file = "src/pptx_agent_maker/layout/tokens/_theme.py"
+old = "                bottom = line.top\n"
+new = "                pass\n"
+
+[[mutant]]
+name = "a line through the title's type is let through"
+file = "src/pptx_agent_maker/layout/parts/page/_page.py"
+old = "        if struck is not None:\n"
+new = "        if False:\n"
+
+[[mutant]]
+name = "the page draws its own line under the title beside the one the layout draws there"
+file = "src/pptx_agent_maker/layout/parts/page/_page.py"
+old = "            if self.theme.crossing_line(Rect(bar.left, foot, bar.width, bar.bottom + s.gap_m - foot)) is None:"
+new = "            if True:"
+
+[[mutant]]
+name = "the page the project names is not read, and the declared pages sit on the first layout part"
+file = "src/pptx_agent_maker/deck/build.py"
+old = 'under = under_of(specimen, (workspace.look or {}).get("layout_of_page"))'
+new = "under = under_of(specimen)"
+
+# -- the page ends above what the layout prints across its foot ---------------------
+
+[[mutant]]
+name = "the page ends a margin above the slide's edge, whatever the layout prints at its foot"
+file = "src/pptx_agent_maker/layout/tokens/_theme.py"
+old = "bottom=self.slide.bottom - self.foot() + s.margin_bottom)"
+new = "bottom=s.margin_bottom)"
+
+[[mutant]]
+name = "the page ends at the layout's foot with no margin above it"
+file = "src/pptx_agent_maker/layout/tokens/_theme.py"
+old = "bottom=self.slide.bottom - self.foot() + s.margin_bottom)"
+new = "bottom=self.slide.bottom - min(self.foot(), self.slide.bottom - s.margin_bottom))"
+
+[[mutant]]
+name = "the margin above the foot is a gap that tightens with the use"
+file = "src/pptx_agent_maker/layout/tokens/_theme.py"
+old = "bottom=self.slide.bottom - self.foot() + s.margin_bottom)"
+new = "bottom=self.slide.bottom - self.foot() + (s.gap_l if self.foot() < self.slide.bottom else s.margin_bottom))"
+
+[[mutant]]
+name = "the lowest of several things at the foot decides"
+file = "src/pptx_agent_maker/layout/tokens/_theme.py"
+old = "        return min((thing.top for thing in self.under.prints"
+new = "        return max((thing.top for thing in self.under.prints"
+
+[[mutant]]
+name = "a logo at a corner of the foot counts as the foot"
+file = "src/pptx_agent_maker/layout/tokens/_theme.py"
+old = "if thing.left < middle < thing.right and half <= thing.top < self.slide.bottom),"
+new = "if half <= thing.top < self.slide.bottom),"
+
+[[mutant]]
+name = "what starts in the upper half counts as the foot"
+file = "src/pptx_agent_maker/layout/tokens/_theme.py"
+old = "if thing.left < middle < thing.right and half <= thing.top < self.slide.bottom),"
+new = "if thing.left < middle < thing.right and thing.top < self.slide.bottom),"
+
+[[mutant]]
+name = "what is printed past the slide's edge counts as the foot"
+file = "src/pptx_agent_maker/layout/tokens/_theme.py"
+old = "if thing.left < middle < thing.right and half <= thing.top < self.slide.bottom),"
+new = "if thing.left < middle < thing.right and half <= thing.top),"

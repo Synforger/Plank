@@ -1,0 +1,390 @@
+# A panel: a box in a cell that holds rows of cells of its own, its look, its heading and rule, the rows laid
+# inside it, its height, the links across it, and the paper it may stand on.
+
+tests = ["tests/layout/test_panel.py", "tests/layout/test_compose.py", "tests/layout/test_arrange.py"]
+
+# -- how it is drawn --
+
+[[mutant]]
+name = "a panel is square in an outlined deck"
+file = "src/pptx_agent_maker/layout/parts/page/_holders.py"
+old = '''dashed=look.dashed, heavy=look.heavy, rounded=outlined))
+        inner = rect.inset(s.pad)'''
+new = '''dashed=look.dashed, heavy=look.heavy, rounded=False))
+        inner = rect.inset(s.pad)'''
+
+[[mutant]]
+name = "a panel is round in a filled deck"
+file = "src/pptx_agent_maker/layout/parts/page/_holders.py"
+old = '''dashed=look.dashed, heavy=look.heavy, rounded=outlined))
+        inner = rect.inset(s.pad)'''
+new = '''dashed=look.dashed, heavy=look.heavy, rounded=True))
+        inner = rect.inset(s.pad)'''
+
+[[mutant]]
+name = "a panel loses its dashes and its heavy line"
+file = "src/pptx_agent_maker/layout/parts/page/_holders.py"
+old = '''dashed=look.dashed, heavy=look.heavy, rounded=outlined))
+        inner = rect.inset(s.pad)'''
+new = '''rounded=outlined))
+        inner = rect.inset(s.pad)'''
+
+[[mutant]]
+name = "an outlined deck paints a panel the way a filled one does"
+file = "src/pptx_agent_maker/layout/parts/page/_holders.py"
+old = "look, head_ink = (self.outlined_look(panel.style, t.body, False) if outlined"
+new = "look, head_ink = (self.outlined_look(panel.style, t.body, False) if False"
+
+[[mutant]]
+name = "a panel is painted with the ground of a tone whose look is outlined"
+file = "src/pptx_agent_maker/layout/parts/page/_holders.py"
+old = "else (self.look(panel.style, t.body, False), None))"
+new = "else (self.look(Style(), t.body, False), None))"
+
+# -- the heading and the rule --
+
+[[mutant]]
+name = "the heading of a panel is not bold"
+file = "src/pptx_agent_maker/layout/parts/page/_holders.py"
+old = "panel.heading, t.heading, head_ink, bold=True))"
+new = "panel.heading, t.heading, head_ink, bold=False))"
+
+[[mutant]]
+name = "the heading of a panel is set at the body size"
+file = "src/pptx_agent_maker/layout/parts/page/_holders.py"
+old = "panel.heading, t.heading, head_ink, bold=True))"
+new = "panel.heading, t.body, head_ink, bold=True))"
+
+[[mutant]]
+name = "the heading of a panel is in the ink of the body"
+file = "src/pptx_agent_maker/layout/parts/page/_holders.py"
+old = "panel.heading, t.heading, head_ink, bold=True))"
+new = "panel.heading, t.heading, self.theme.palette.ink, bold=True))"
+
+[[mutant]]
+name = "the height of the heading is counted at the body size"
+file = "src/pptx_agent_maker/layout/parts/page/_holders.py"
+old = "return self.theme.wrapped_height(panel.heading, room, self.theme.type.heading, bold=True)"
+new = "return self.theme.wrapped_height(panel.heading, room, self.theme.type.body, bold=True)"
+
+[[mutant]]
+name = "the heading of a panel is counted without its bold"
+file = "src/pptx_agent_maker/layout/parts/page/_holders.py"
+old = "return self.theme.wrapped_height(panel.heading, room, self.theme.type.heading, bold=True)"
+new = "return self.theme.wrapped_height(panel.heading, room, self.theme.type.heading, bold=False)"
+
+[[mutant]]
+name = "the rule is drawn whether it was asked for or not"
+file = "src/pptx_agent_maker/layout/parts/page/_holders.py"
+old = "            if panel.rule:\n"
+new = "            if True:\n"
+
+[[mutant]]
+name = "the rule is never drawn"
+file = "src/pptx_agent_maker/layout/parts/page/_holders.py"
+old = "            if panel.rule:\n"
+new = "            if False:\n"
+
+[[mutant]]
+name = "the rule is in the colour of the rules of the page, not of the heading"
+file = "src/pptx_agent_maker/layout/parts/page/_holders.py"
+old = "inner.width, s.hairline), head_ink))"
+new = "inner.width, s.hairline), self.theme.palette.rule))"
+
+[[mutant]]
+name = "the rule is as thick as a strong line"
+file = "src/pptx_agent_maker/layout/parts/page/_holders.py"
+old = "inner.width, s.hairline), head_ink))"
+new = "inner.width, s.strong_line), head_ink))"
+
+[[mutant]]
+name = "the rule stands on the heading, not under it"
+file = "src/pptx_agent_maker/layout/parts/page/_holders.py"
+old = "Rect(inner.left, inner.top + TEXT_INSET_Y + tall,"
+new = "Rect(inner.left, inner.top + TEXT_INSET_Y,"
+
+[[mutant]]
+name = "the rows begin as high as if there were no rule"
+file = "src/pptx_agent_maker/layout/parts/page/_holders.py"
+old = "return tall + (TEXT_INSET_Y + s.hairline if panel.rule else 0) + s.gap_s"
+new = "return tall + s.gap_s"
+
+[[mutant]]
+name = "the rows begin right under the heading"
+file = "src/pptx_agent_maker/layout/parts/page/_holders.py"
+old = "return tall + (TEXT_INSET_Y + s.hairline if panel.rule else 0) + s.gap_s"
+new = "return tall + (TEXT_INSET_Y + s.hairline if panel.rule else 0)"
+
+[[mutant]]
+name = "a panel without a heading still keeps room for one"
+file = "src/pptx_agent_maker/layout/parts/page/_holders.py"
+old = '''        tall = self._panel_heading_height(panel, width)
+        if not tall:
+            return 0'''
+new = '''        tall = self._panel_heading_height(panel, width)
+        if False:
+            return 0'''
+
+# -- the room inside --
+
+[[mutant]]
+name = "the padding of a panel is the small gap"
+file = "src/pptx_agent_maker/layout/parts/page/_holders.py"
+old = '''        inner = rect.inset(s.pad)
+        tall = self._panel_heading_height(panel, inner.width)'''
+new = '''        inner = rect.inset(s.gap_s)
+        tall = self._panel_heading_height(panel, inner.width)'''
+
+[[mutant]]
+name = "the rows are divided over the heading too"
+file = "src/pptx_agent_maker/layout/parts/page/_holders.py"
+old = "return inner.inset(top=head)"
+new = "return inner"
+
+[[mutant]]
+name = "a heading that leaves no room inside is let through"
+file = "src/pptx_agent_maker/layout/parts/page/_holders.py"
+old = "if head >= inner.height:"
+new = "if False:"
+
+[[mutant]]
+name = "the rows of a panel are divided in the whole box"
+file = "src/pptx_agent_maker/layout/types/cells/panel.py"
+old = "page.panel(box, panel), where, room.seen)"
+new = "box, where, room.seen)"
+
+# -- how tall it is --
+
+[[mutant]]
+name = "the height of a panel leaves out its heading"
+file = "src/pptx_agent_maker/layout/types/cells/panel.py"
+old = "return held + page.panel_head(panel, inside) + 2 * s.pad"
+new = "return held + 2 * s.pad"
+
+[[mutant]]
+name = "the height of a panel leaves out its padding"
+file = "src/pptx_agent_maker/layout/types/cells/panel.py"
+old = "return held + page.panel_head(panel, inside) + 2 * s.pad"
+new = "return held + page.panel_head(panel, inside)"
+
+[[mutant]]
+name = "the rows of a panel are measured as wide as the panel"
+file = "src/pptx_agent_maker/layout/types/cells/panel.py"
+old = "inside = max(width - 2 * s.pad, 1)"
+new = "inside = width"
+
+[[mutant]]
+name = "the height of a panel leaves out the gaps between its rows"
+file = "src/pptx_agent_maker/layout/types/core/rows.py"
+old = "return sum(height for _r, _c, height, _w, _g in laid) + sum(row_gaps(page, rows, page.theme.spacing.gap_y, where))"
+new = "return sum(height for _r, _c, height, _w, _g in laid)"
+
+[[mutant]]
+name = "a panel with a picture in it is given a height of its words"
+file = "src/pptx_agent_maker/layout/types/cells/panel.py"
+old = "        if held is None:\n            return None"
+new = "        if False:\n            return None"
+
+[[mutant]]
+name = "a panel that is too tall for its row is let through"
+file = "src/pptx_agent_maker/layout/types/cells/panel.py"
+old = "traits = PartTraits(stops_short=True, narrows=True, fills_cell=True, obstacle_is_drawn=True, aligns_beside=True,"
+new = "traits = PartTraits(narrows=True, fills_cell=True, obstacle_is_drawn=True, aligns_beside=True,"
+
+[[mutant]]
+name = "a deck that uses the page height does not stretch a panel"
+file = "src/pptx_agent_maker/layout/types/cells/panel.py"
+old = "traits = PartTraits(stops_short=True, narrows=True, fills_cell=True, obstacle_is_drawn=True, aligns_beside=True,"
+new = "traits = PartTraits(stops_short=True, narrows=True, obstacle_is_drawn=True, aligns_beside=True,"
+
+[[mutant]]
+name = "a panel in a row of its own words is drawn only as tall as its words"
+file = "src/pptx_agent_maker/layout/types/cells/panel.py"
+old = "box = rect if room.own_row or page.theme.box_height == \"page\" else room.stood"
+new = "box = room.stood"
+
+[[mutant]]
+name = "a panel in a row that shares what is left fills the row"
+file = "src/pptx_agent_maker/layout/types/cells/panel.py"
+old = "box = rect if room.own_row or page.theme.box_height == \"page\" else room.stood"
+new = "box = rect"
+
+# -- the links --
+
+[[mutant]]
+name = "an arrow leaves the cell of a panel, not the panel as it is drawn"
+file = "src/pptx_agent_maker/layout/types/core/rows.py"
+old = "            if drawn is not None:\n                seen[at] = drawn_entry(seen[at], drawn, cell)"
+new = "            if drawn is not None:\n                seen[at] = seen[at]"
+
+[[mutant]]
+name = "a panel can be joined to what stands inside it"
+file = "src/pptx_agent_maker/layout/types/bodies/arrange.py"
+old = "if a.contains(b) or b.contains(a):"
+new = "if False:"
+
+# -- words straight on a deep ground --
+
+[[mutant]]
+name = "words stand straight on the deep ground of a panel"
+file = "src/pptx_agent_maker/layout/types/cells/panel.py"
+old = "if not page.reads_ink(panel.style):"
+new = "if False:"
+
+[[mutant]]
+name = "the rows nested in a panel are not looked into"
+file = "src/pptx_agent_maker/layout/types/core/rows.py"
+old = "found = bare(spec, inner, what)"
+new = "found = \"\""
+
+[[mutant]]
+name = "a card is not let stand on the deep ground of a panel"
+file = "src/pptx_agent_maker/layout/types/cells/card.py"
+old = "    def own_ground(self, read: Box) -> bool:\n        return True"
+new = "    def own_ground(self, read: Box) -> bool:\n        return False"
+
+[[mutant]]
+name = "the box of code is not let stand on the deep ground of a panel"
+file = "src/pptx_agent_maker/layout/types/cells/text.py"
+old = "return read.get(\"role\") == \"mono\""
+new = "return False"
+
+[[mutant]]
+name = "a picture with a name stands on the deep ground of a panel"
+file = "src/pptx_agent_maker/layout/types/cells/figure.py"
+old = "return not (\"caption\" in read or \"marks\" in read)"
+new = "return True"
+
+[[mutant]]
+name = "a picture with marks stands on the deep ground of a panel"
+file = "src/pptx_agent_maker/layout/types/cells/figure.py"
+old = "return not (\"caption\" in read or \"marks\" in read)"
+new = "return \"caption\" not in read"
+
+[[mutant]]
+name = "a deep panel in an outlined deck is held to the same limit"
+file = "src/pptx_agent_maker/layout/parts/page/_looks.py"
+old = 'if self.theme.card_look == "outlined" or style.tentative:'
+new = "if style.tentative:"
+
+[[mutant]]
+name = "a tentative panel is held to the limit of a deep ground"
+file = "src/pptx_agent_maker/layout/parts/page/_looks.py"
+old = 'if self.theme.card_look == "outlined" or style.tentative:'
+new = 'if self.theme.card_look == "outlined":'
+
+[[mutant]]
+name = "every panel is let through the limit of a deep ground"
+file = "src/pptx_agent_maker/layout/parts/page/_looks.py"
+old = "return self.look(style, self.theme.type.body).ink == self.theme.palette.ink"
+new = "return True"
+
+# -- what may be written --
+
+[[mutant]]
+name = "the part a cell may hold no longer includes a panel"
+file = "src/pptx_agent_maker/layout/types/cells/__init__.py"
+old = "register(Panel())\n"
+new = ""
+
+[[mutant]]
+name = "a panel without rows is let through"
+file = "src/pptx_agent_maker/layout/types/core/read.py"
+old = "if not isinstance(rows, list) or not rows:\n        raise PageTypeError(f\"{what}: a panel holds rows"
+new = "if False:\n        raise PageTypeError(f\"{what}: a panel holds rows"
+
+[[mutant]]
+name = "a rule without a heading is let through"
+file = "src/pptx_agent_maker/layout/types/core/read.py"
+old = "if rule and not heading.strip():"
+new = "if False:"
+
+[[mutant]]
+name = "a heading that is not words is let through"
+file = "src/pptx_agent_maker/layout/types/core/read.py"
+old = "if not isinstance(heading, str):"
+new = "if False:"
+
+[[mutant]]
+name = "a panel takes an icon"
+file = "src/pptx_agent_maker/layout/types/core/read.py"
+old = 'PANEL_KEYS = ("heading", "rule", "rows", *(key for key in LOOK_KEYS if key != "icon"))'
+new = 'PANEL_KEYS = ("heading", "rule", "rows", *LOOK_KEYS)'
+
+[[mutant]]
+name = "the look of a panel is not read"
+file = "src/pptx_agent_maker/layout/types/core/read.py"
+old = "return Panel(heading.strip(), read_style(spec, item, what, TONES[0], also=(PAPER,)), rule)"
+new = "return Panel(heading.strip(), Style(), rule)"
+
+[[mutant]]
+name = "the rule of a panel is not carried"
+file = "src/pptx_agent_maker/layout/types/core/read.py"
+old = "return Panel(heading.strip(), read_style(spec, item, what, TONES[0], also=(PAPER,)), rule)"
+new = "return Panel(heading.strip(), read_style(spec, item, what, TONES[0], also=(PAPER,)), False)"
+
+[[mutant]]
+name = "a panel takes its tone the way no card does"
+file = "src/pptx_agent_maker/layout/types/core/read.py"
+old = "return Panel(heading.strip(), read_style(spec, item, what, TONES[0], also=(PAPER,)), rule)"
+new = 'return Panel(heading.strip(), read_style(spec, item, what, "accent", also=(PAPER,)), rule)'
+
+# -- a card beside a panel, and a panel left too low --
+
+[[mutant]]
+name = "a card beside a panel sets its words in the middle of its box again"
+file = "src/pptx_agent_maker/layout/types/cells/card.py"
+old = "page.boxes(box, [read.card], top=room.by_panel)"
+new = "page.boxes(box, [read.card], top=False)"
+
+[[mutant]]
+name = "an outlined card asked to start at the top still stands in the middle"
+file = "src/pptx_agent_maker/layout/parts/page/_holders.py"
+old = "middle = outlined and not top"
+new = "middle = outlined"
+
+[[mutant]]
+name = "a panel left too low by the rows beside it does not say what they take"
+file = "src/pptx_agent_maker/layout/types/core/rows.py"
+old = "if height is not None or not fixed:"
+new = "if True:"
+
+[[mutant]]
+name = "an outlined box of a named ground of middle lightness is filled with it again"
+file = "src/pptx_agent_maker/layout/parts/page/_looks.py"
+old = " or (style.tone not in LIGHT and not p.pale(fill)):"
+new = ":"
+
+# -- a panel on the paper --
+
+[[mutant]]
+name = "a panel on the paper is not the paper"
+file = "src/pptx_agent_maker/layout/parts/page/_looks.py"
+old = """        if tone == PAPER:
+            # 紙の色そのものは自分の枠を導けない"""
+new = """        if False:
+            # 紙の色そのものは自分の枠を導けない"""
+
+[[mutant]]
+name = "a panel on the paper has the edge of the paper (= none to see)"
+file = "src/pptx_agent_maker/layout/parts/page/_looks.py"
+old = "return p.paper, p.ink, p.edge(p.wash)"
+new = "return p.paper, p.ink, p.edge(p.paper)"
+
+[[mutant]]
+name = "a panel cannot choose the paper"
+file = "src/pptx_agent_maker/layout/types/core/read.py"
+old = " and tone not in also:"
+new = ":"
+
+[[mutant]]
+name = "the error of a panel does not list the paper"
+file = "src/pptx_agent_maker/layout/types/core/read.py"
+old = "{', '.join((*TONES, *also))}{grounds}"
+new = "{', '.join(TONES)}{grounds}"
+
+[[mutant]]
+name = "a card may choose the paper"
+file = "src/pptx_agent_maker/layout/types/core/read.py"
+old = "def read_style(spec: Spec, item: dict, what: str, unsaid: str, *, also: tuple[str, ...] = ()) -> Style:"
+new = "def read_style(spec: Spec, item: dict, what: str, unsaid: str, *, also: tuple[str, ...] = (PAPER,)) -> Style:"

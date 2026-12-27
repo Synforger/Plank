@@ -1,0 +1,40 @@
+# A roadmap whose stages may say `weight`: the columns are cut by it, and the nodes under a stage break over their own column.
+
+tests = ["tests/layout/test_roadmap.py"]
+
+[[mutant]]
+name = "the columns of a road are cut equally whatever the stages weigh"
+file = "src/pptx_agent_maker/layout/types/bodies/roadmap.py"
+old = 'arrows.append({"chevron": arrow, "weight": weight})'
+new = "arrows.append({\"chevron\": arrow})"
+
+[[mutant]]
+name = "a stage may not say its weight"
+file = "src/pptx_agent_maker/layout/types/bodies/roadmap.py"
+old = '{"name", "nodes", "goal", "weight", *LOOK_KEYS}'
+new = '{"name", "nodes", "goal", *LOOK_KEYS}'
+
+[[mutant]]
+name = "a stage that says nothing weighs nothing"
+file = "src/pptx_agent_maker/layout/types/core/read.py"
+old = 'value = item.get("weight", 1)'
+new = 'value = item.get("weight", 0.5)'
+
+[[mutant]]
+name = "a weight of nothing is let through"
+file = "src/pptx_agent_maker/layout/types/core/read.py"
+old = "or not math.isfinite(value) or value <= 0:"
+new = "or not math.isfinite(value) or value < 0:"
+
+[[mutant]]
+name = "a weight that is true or false is let through"
+file = "src/pptx_agent_maker/layout/types/core/read.py"
+old = "    if isinstance(value, bool) or not isinstance(value, Real)"
+new = "    if not isinstance(value, Real)"
+
+[[mutant]]
+name = "a weight that is a string is let through"
+file = "src/pptx_agent_maker/layout/types/core/read.py"
+old = "or not isinstance(value, Real) or not math.isfinite(value)"
+new = "or not math.isfinite(value)"
+

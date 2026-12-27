@@ -1,0 +1,130 @@
+version: '3'
+
+# この案件からツールを呼ぶ口。`task --list` が、打てる物を全部出す。
+#
+# ⚠ ここには書き足さない (= 足した行は、次の `task refresh` で無くなる)。自分の task と、build の後の検査の
+# 置き場は、隣の `Taskfile.project.yml`。
+#
+# `--` の後に書いた物は、そのままツールに渡る (= `task build -- w1 --out /tmp/try.pptx`)。各の引数は
+# `deck <名前> --help` が出す。
+
+includes:
+  project:
+    taskfile: ./Taskfile.project.yml
+
+vars:
+  # ツールの名前。別の版を試す時は、呼ぶ時に渡す (= `task build MAKER=/path/to/deck -- w1`)
+  MAKER: '{{.MAKER | default "deck"}}'
+
+tasks:
+  default:
+    desc: 打てる task を並べる
+    silent: true
+    cmds:
+      - task --list
+
+  # ---- 組む ----
+
+  build:
+    desc: デッキを組んで検査し、案件の after-build を流す (= task build -- w1)
+    deps: [toolkit]
+    cmds:
+      - '{{.MAKER}} build . {{.CLI_ARGS}}'
+      - task: project:after-build
+
+  round:
+    desc: 前の回から次の回を始める (= task round -- w2 --from w1)
+    deps: [toolkit]
+    cmds:
+      - '{{.MAKER}} round . {{.CLI_ARGS}}'
+
+  move:
+    desc: 頁を別の位置へ動かして組み直す (= task move -- w1 7 3)
+    deps: [toolkit]
+    cmds:
+      - '{{.MAKER}} move {{.CLI_ARGS}}'
+
+  promote:
+    desc: 同じ形の頁を 1 つの recipe にする (= task promote -- <名前> w1:5 w2:7)
+    deps: [toolkit]
+    cmds:
+      - '{{.MAKER}} promote . {{.CLI_ARGS}}'
+
+  lift:
+    desc: 頁・部品・recipe を、案件の中身を抜いてテンプレートへ上げる (= task lift -- <folder> --page w1.pptx:3)
+    deps: [toolkit]
+    cmds:
+      - '{{.MAKER}} lift . {{.CLI_ARGS}}'
+
+  # ---- 見る・確かめる ----
+
+  show:
+    desc: 案件の置き場か、1 頁の絵と表の並び順を出す (= task show、task show -- w1.pptx:12)
+    deps: [toolkit]
+    cmds:
+      - '{{.MAKER}} show . {{.CLI_ARGS}}'
+
+  types:
+    desc: 頁の型と読むキー、案件の recipe と部品を出す
+    deps: [toolkit]
+    cmds:
+      - '{{.MAKER}} types .'
+
+  titles:
+    desc: 題だけを頁の順に出す (= task titles -- w1)
+    deps: [toolkit]
+    cmds:
+      - '{{.MAKER}} titles . {{.CLI_ARGS}}'
+
+  frames:
+    desc: 絵ごとの枠の大きさを JSON で出す (= task frames -- w1)
+    deps: [toolkit]
+    # 出た物をそのまま JSON として読めるように、打った命令の行を前に出さない
+    silent: true
+    cmds:
+      - '{{.MAKER}} frames . {{.CLI_ARGS}}'
+
+  pages:
+    desc: 焼いたデッキを PDF と頁ごとの絵にする (= task pages -- w1)
+    deps: [toolkit]
+    cmds:
+      - '{{.MAKER}} pages . {{.CLI_ARGS}}'
+
+  check:
+    desc: 焼いたデッキを検査する (= task check -- w1.pptx)
+    deps: [toolkit]
+    cmds:
+      - '{{.MAKER}} check . {{.CLI_ARGS}}'
+
+  compare:
+    desc: 2 つの版で変わった頁を出す (= task compare -- 前.pptx 後.pptx --asked 3,5-7)
+    deps: [toolkit]
+    cmds:
+      - '{{.MAKER}} compare {{.CLI_ARGS}}'
+
+  preview:
+    desc: デッキをブラウザで見る
+    deps: [toolkit]
+    cmds:
+      - '{{.MAKER}} preview .'
+
+  # ---- 人の直しとツールの更新 ----
+
+  review:
+    desc: 人が PowerPoint で直した所を出す。--apply で取り込む (= task review -- w1.pptx --apply)
+    deps: [toolkit]
+    cmds:
+      - '{{.MAKER}} review . {{.CLI_ARGS}}'
+
+  refresh:
+    desc: 更新したツールの task と手順書を、この案件に入れる
+    deps: [toolkit]
+    cmds:
+      - '{{.MAKER}} refresh . {{.CLI_ARGS}}'
+
+  toolkit:
+    internal: true
+    silent: true
+    preconditions:
+      - sh: command -v {{.MAKER}}
+        msg: "{{.MAKER}} is not on PATH. Install the toolkit once on this machine: pipx install <the toolkit's checkout>"

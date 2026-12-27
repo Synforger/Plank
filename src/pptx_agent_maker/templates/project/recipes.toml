@@ -1,0 +1,88 @@
+# Pages this project writes the same way every round, kept once.
+# A manifest page calls one with `kind = "recipe"` and gives only what changes.
+#
+# Parts are the same for one cell of a compose page: a cell writes `part = "<name>"` and
+# `fill = { ... }` for the holes. The ones below are samples — rewrite them for this project,
+# or drop the ones it does not use. When the same part turns up in two projects, lift it into
+# the company template (`deck lift <project> <template> --part <name>`).
+
+# The figure the page is about, set very large, with what it means under it.
+[parts.big_number]
+rows = [
+  { cells = [ { text = "{figure}", role = "display" } ] },
+  { cells = [ { text = "{meaning}" } ] },
+]
+
+# What someone said, in their words, with who said it.
+[parts.quote]
+voices = [ { text = "{words}", who = "{who}" } ]
+
+# A picture with the parts it shows named beside it. The cell writes the marks, since every
+# picture has its own: marks = [ { at = [0.25, 0.35], text = "Lens" }, ... ]
+[parts.named_picture]
+figure = "{picture}"
+
+# A whole and what it splits into (= add children, or a level under them).
+[parts.tree]
+tree = { heading = "{whole}", children = [ { heading = "{first}" }, { heading = "{second}" }, { heading = "{third}" } ] }
+
+# Steps that go round and come back.
+[parts.cycle]
+ring = [
+  { heading = "{first}" },
+  { heading = "{second}" },
+  { heading = "{third}" },
+  { heading = "{fourth}" },
+]
+
+# Lines of code, a command or anything set monospaced.
+[parts.code]
+text = "{code}"
+role = "mono"
+
+# Two things and what they share.
+[parts.overlap]
+overlap = { sets = ["{first}", "{second}"], shared = "{shared}" }
+
+# A map with where it marks named beside it and where it comes from under it. The cell writes
+# the marks: marks = [ { at = [0.62, 0.41], text = "Osaka" }, ... ]
+[parts.map]
+figure = "{map}"
+caption = "{source}"
+
+# An equation, set monospaced as written, with what it says under it.
+[parts.equation]
+rows = [
+  { cells = [ { text = "{equation}", role = "mono" } ] },
+  { cells = [ { text = "{reading}" } ] },
+]
+
+# A chart in a box with a heading over it (= the box a card would be, holding a chart). The numbers
+# come from a CSV of the page's assets (`data`: the first column is the categories, the first row the
+# series' names), since a hole is only ever words. Change `kind` to bar, line or stacked for another look.
+[parts.chart_card]
+panel = { heading = "{heading}", rows = [ { cells = [ { chart = { kind = "column", data = "{data}", x = "{x}", y = "{y}" } } ] } ] }
+
+# A table whose rows each hold a small chart: a name, the bars alone, and a line of words. Each CSV is
+# one row's numbers (first column categories, first row the series' name). For more rows, copy a row.
+[parts.table_of_bare_charts]
+rows = [
+  { cells = [ { text = "{item_heading}", role = "label", weight = 1.2 }, { text = "{chart_heading}", role = "label", weight = 2 }, { text = "{note_heading}", role = "label", weight = 1.5 } ] },
+  { cells = [ { text = "{first}", valign = "middle", weight = 1.2 }, { chart = { kind = "column", bare = true, data = "{first_data}" }, weight = 2 }, { text = "{first_note}", valign = "middle", weight = 1.5 } ] },
+  { cells = [ { text = "{second}", valign = "middle", weight = 1.2 }, { chart = { kind = "column", bare = true, data = "{second_data}" }, weight = 2 }, { text = "{second_note}", valign = "middle", weight = 1.5 } ] },
+  { cells = [ { text = "{third}", valign = "middle", weight = 1.2 }, { chart = { kind = "column", bare = true, data = "{third_data}" }, weight = 2 }, { text = "{third_note}", valign = "middle", weight = 1.5 } ] },
+]
+
+# A page of three boxes, a chart in each, joined by arrows. This is a page and not a part, because `links`
+# belong to the page: a part is one cell, and a cell cannot hold the arrows between cells. The numbers come
+# from CSV files of the page's assets, one for each box.
+[recipes.flow_of_panels]
+type = "compose"
+title = "{title}"
+grid = { columns = [1, 0.4, 1, 0.4, 1], rows = [1] }
+links = [ { from = "first", to = "second" }, { from = "second", to = "third" } ]
+cells = [
+  { at = [1, 1], id = "first", panel = { heading = "{first}", rows = [ { cells = [ { chart = { kind = "column", data = "{first_data}", x = "{x}", y = "{y}" } } ] } ] } },
+  { at = [1, 3], id = "second", panel = { heading = "{second}", rows = [ { cells = [ { chart = { kind = "column", data = "{second_data}", x = "{x}", y = "{y}" } } ] } ] } },
+  { at = [1, 5], id = "third", panel = { heading = "{third}", rows = [ { cells = [ { chart = { kind = "column", data = "{third_data}", x = "{x}", y = "{y}" } } ] } ] } },
+]
