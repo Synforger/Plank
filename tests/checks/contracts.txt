@@ -1,0 +1,26 @@
+# The promises kept by the tests of the checks of a deck: one row is one promise, and the test file that guards it.
+#
+# Format = <what keeps the promise> | <the test file> | <the promise, in one sentence>   (paths from the repository root)
+# Checked by `task lint:test-contracts` (run by `task ci`): every test file under tests/checks/ is in a row, and every row
+# names a test file and a guarded path that exist. How to write a row: docs/internals/verification.md.
+
+src/pptx_agent_maker/checks | tests/checks/test_avoided_words.py       | A word the project has said not to use is stopped wherever it stands on a page.
+src/pptx_agent_maker/checks | tests/checks/test_broken_words.py        | broken_words: a word wider than the room its box has for words is told, since it breaks in the middle.
+src/pptx_agent_maker/checks | tests/checks/test_chart_words.py         | The words inside a chart (= title, axis names, item and series names) are read by the checks that read a page's words.
+src/pptx_agent_maker/checks | tests/checks/test_checks.py              | Each check must fire on a deck that is actually broken, and stay quiet on a good one.
+src/pptx_agent_maker/checks | tests/checks/test_contrast_under.py      | A word's ground is what is under its middle: the polygon a freeform of straight lines draws, and the fill a chart paints over its frame.
+src/pptx_agent_maker/checks | tests/checks/test_nested_declarations.py | Every check reads every depth: a part in a panel, under layers, in a table cell, in a grid in a grid, in a ring and in a tree is told as one on the page.
+src/pptx_agent_maker/checks | tests/checks/test_overlap.py             | Things printed on top of each other — and the far larger number that only look it; a part laid over another is not counted with what is under it.
+src/pptx_agent_maker/checks | tests/checks/test_page_numbers.py        | A report names a page the way the person reading the deck counts it.
+src/pptx_agent_maker/checks | tests/checks/test_readable_colours.py    | Words reach the contrast floor on every ground the toolkit paints, and a template's brand pairs pass by name.
+src/pptx_agent_maker/checks | tests/checks/test_section_agenda.py      | A deck has an agenda page, and a long chapter of several parts comes back to its agenda at the head of each part.
+src/pptx_agent_maker/checks | tests/checks/test_stops.py               | A check that sets `STOPS = False` is told in the report and does not end a `build` or a `check` with 1.
+src/pptx_agent_maker/checks | tests/checks/test_table_cell_parts.py    | A part over a table cell lies inside it in the deck; `empty_cells` and `contrast` read the cell it stands on.
+src/pptx_agent_maker/checks | tests/checks/test_table_blank_cells.py   | A cell written `{ blank = true }` is not told by `empty_cells`, and a cell emptied by hand after the build still is.
+src/pptx_agent_maker/checks | tests/checks/test_stale_properties.py    | stale_properties: a page title or a slide count in docProps that no page accounts for is told and stops; a deck PowerPoint saved is quiet.
+src/pptx_agent_maker/checks | tests/checks/test_story.py               | Reading a deck as a story: its titles in order, a title that runs too long, data with no source.
+src/pptx_agent_maker/checks | tests/checks/test_unnamed_axis.py        | A declared chart of categories whose value axis has no name is said, wherever on the page it stands.
+src/pptx_agent_maker/checks | tests/checks/test_untoned_cards.py       | A card with no `tone`, in a project that names its own grounds (= `untoned_cards`).
+src/pptx_agent_maker/checks | tests/checks/test_page_figures.py        | Told without stopping: a picture loose in its frame, one axis in two ranges, bars cut off from 0, charts and pictures with no name, figures with no reading order, numbering that turns.
+src/pptx_agent_maker/checks | tests/checks/test_page_order.py          | Told without stopping: an agenda and its pages that disagree, a shade against its number, compared names whose order changes between pages.
+src/pptx_agent_maker/checks | tests/checks/test_page_words.py          | Told without stopping: a card's body over 4 lines, small notes piled on a page, two kinds of comma or full stop in a deck.

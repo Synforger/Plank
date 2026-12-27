@@ -262,6 +262,7 @@
 <a:lstStyle/>
 <a:p>
 <a:pPr algn="l"/>
+<a:endParaRPr sz="1200"/>
 </a:p>
 </a:txBody>
 <a:tcPr marT="28800" marB="28800" marL="64800" marR="64800">
@@ -324,6 +325,7 @@
 <a:lstStyle/>
 <a:p>
 <a:pPr algn="l"/>
+<a:endParaRPr sz="1200"/>
 </a:p>
 </a:txBody>
 <a:tcPr marT="28800" marB="28800" marL="64800" marR="64800">

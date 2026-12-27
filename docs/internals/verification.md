@@ -18,6 +18,16 @@ Two more checks are run by hand before a pull request, because they answer what 
 
 A new page type, part or look goes into the corpus in the same pull request — `tests/layout/test_corpus.py` stays red until it does.
 
+## Where a test's promise is written
+
+Each folder of tests has a `contracts.txt`: one row for each promise, with the test file that guards it. `task lint:test-contracts` checks that every test file is in a row and that every row names files that exist.
+
+- A new test file comes with its row.
+- Say the promise in what can be seen from outside: what a deck looks like, what is refused, what a command prints or writes.
+- Before removing a test, look for the red it has seen (`tests/mutants/` and the history). A test that stopped a real defect keeps its row.
+
+`task test:changed` runs the tests of the packages a change touches (`.tooling/repo/test-select.txt`). It can miss a break in another package; `task ci` runs every test.
+
 ## Keeping private decks out of a push
 
 Test with made-up decks. Text copied out of a real document is stopped machine-wide at push time by the guard every repository on the maintainer's machine goes through, so this repository carries no check of its own.

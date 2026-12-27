@@ -22,3 +22,20 @@ all | Taskfile.yml .tooling/** .githooks/** .github/workflows/** .github/actions
 all | tests/helpers.bash tests/fixtures/** tests/**/conftest.py
 all | **/pyproject.toml **/uv.lock **/package.json **/pnpm-lock.yaml **/package-lock.json requirements*.txt
 docs | **/*.md docs/** LICENSE* .github/ISSUE_TEMPLATE/** .github/PULL_REQUEST_TEMPLATE.md
+
+# --- this repository ---
+#
+# A change of one package of src runs the tests of that package. The packages call each other, so a change can still
+# break the tests of another: `task ci` runs every test, whatever is selected here. A package with no folder of tests
+# goes to the areas whose tests run most of it (`write`: the pages laid out and the decks built).
+
+all | tests/support/** tests/data/** src/pptx_agent_maker/__init__.py src/pptx_agent_maker/_common/**
+input tests/checks/contracts.txt | tests/checks/** src/pptx_agent_maker/checks/** src/pptx_agent_maker/__main__.py tests/corpus/*.toml tests/corpus/assets/** tests/corpus/decks/** tests/corpus/manifests/**
+input tests/compare/contracts.txt | tests/compare/** src/pptx_agent_maker/compare/** src/pptx_agent_maker/__main__.py
+input tests/deck/contracts.txt | tests/deck/** src/pptx_agent_maker/deck/** src/pptx_agent_maker/write/** src/pptx_agent_maker/templates/** src/pptx_agent_maker/__main__.py tests/corpus/*.toml tests/corpus/assets/** tests/corpus/decks/** tests/corpus/manifests/**
+input tests/install/contracts.txt | tests/install/** .claude-plugin/** skills/** third_party/**
+input tests/layout/contracts.txt | tests/layout/** src/pptx_agent_maker/layout/** src/pptx_agent_maker/write/** tests/corpus/*.toml tests/corpus/assets/** tests/corpus/decks/** tests/corpus/manifests/**
+input tests/project/contracts.txt | tests/project/** src/pptx_agent_maker/project/** src/pptx_agent_maker/templates/** src/pptx_agent_maker/__main__.py scripts/generate/**
+input tests/review/contracts.txt | tests/review/** src/pptx_agent_maker/review/** src/pptx_agent_maker/__main__.py
+input tests/scripts/contracts.txt | tests/scripts/** scripts/** tests/mutants/** tests/corpus/**
+input preview/tests/contracts.txt | preview/src/** preview/tests/**

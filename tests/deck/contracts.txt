@@ -1,0 +1,22 @@
+# The promises kept by the tests of building a deck from a manifest: one row is one promise, and the test file that guards it.
+#
+# Format = <what keeps the promise> | <the test file> | <the promise, in one sentence>   (paths from the repository root)
+# Checked by `task lint:test-contracts` (run by `task ci`): every test file under tests/deck/ is in a row, and every row
+# names a test file and a guarded path that exist. How to write a row: docs/internals/verification.md.
+
+src/pptx_agent_maker/deck      | tests/deck/test_agenda_follows.py   | When a page moves, the item every agenda lists for it moves to the page's new chapter and place.
+src/pptx_agent_maker/deck      | tests/deck/test_appendix_agenda.py  | An agenda that says only `appendix = true` is the deck's agenda with its last chapter marked, and the other agendas keep that chapter off their cards.
+src/pptx_agent_maker/deck      | tests/deck/test_build.py            | One manifest, three ways to make a page, one deck.
+src/pptx_agent_maker/deck      | tests/deck/test_build_out.py        | `build --out <file>`: a trial build that writes beside nothing the manifest names.
+src/pptx_agent_maker/deck      | tests/deck/test_build_swap.py       | A build writes a work file beside the deck and swaps it in once, so the deck's path is the whole earlier deck or the whole new one, and a build that stops leaves the earlier deck and no work file.
+src/pptx_agent_maker/deck      | tests/deck/test_deck.py             | Copying a specimen page and importing one from an earlier deck.
+src/pptx_agent_maker/deck      | tests/deck/test_frames.py           | The frame each declared picture is given, read without building (= `frames`).
+src/pptx_agent_maker/deck      | tests/deck/test_no_figure.py        | A page whose requester said no figure is wanted passes the figure rule, and the build report says so.
+src/pptx_agent_maker/deck      | tests/deck/test_numbered_kickers.py | `kicker = "auto"` numbers each page of a chapter from where it stands; a kicker a page writes wins.
+src/pptx_agent_maker/write     | tests/deck/test_built_properties.py | The parts of a built deck that no page shows carry nothing of the deck the specimen was before; the sensitivity label stays.
+src/pptx_agent_maker/deck      | tests/deck/test_sections.py         | A deck with agenda pages carries PowerPoint's sections, one for each chapter an agenda opens, and an outline of chapters, parts and pages in a customXml part; a deck with no agenda is not changed by them.
+src/pptx_agent_maker/deck      | tests/deck/test_built_names.py      | No part of a built deck (docProps, shape names, customXml and every other part) holds the toolkit's name or its owner's.
+src/pptx_agent_maker/templates | tests/deck/test_project_names.py    | No file of the project template, and none of a project just made, built in or refreshed, holds the toolkit's name or its owner's.
+src/pptx_agent_maker/deck      | tests/deck/test_swap.py             | New pictures and table cells on a page someone arranged by hand.
+src/pptx_agent_maker/deck      | tests/deck/test_under.py            | A declared page knows the layout it will sit on.
+src/pptx_agent_maker/deck      | tests/deck/test_xml_parts.py        | The toolkit reads the XML parts of a deck with the same parser settings as python-pptx.
