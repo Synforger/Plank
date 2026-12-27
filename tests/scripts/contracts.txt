@@ -1,0 +1,16 @@
+# The promises kept by the tests of this repository's own scripts: one row is one promise, and the test file that guards it.
+#
+# Format = <what keeps the promise> | <the test file> | <the promise, in one sentence>   (paths from the repository root)
+# Checked by `task lint:test-contracts` (run by `task ci`): every test file under tests/scripts/ is in a row, and every row
+# names a test file and a guarded path that exist. How to write a row: docs/internals/verification.md.
+#
+# Slow tests: test_mutant_tables.py 1.59 s (the example table is run end to end). Every other test call is under 1 s.
+
+scripts/check        | tests/scripts/check/test_snapshot_same_shapes.py | `snapshot.py --same-shapes` lets a page that draws the same shapes in another order through, unless shapes that lie over each other swap.
+scripts/check        | tests/scripts/check/test_snapshot_names.py       | `snapshot.py --same-but-names` lets a page through whose shapes differ in their names alone, and nothing else: not their order, places, words or numbers.
+scripts/check        | tests/scripts/check/test_check_tools.py          | The two tools a refactor is checked with have to catch what they are for.
+src/pptx_agent_maker | tests/scripts/check/test_mutant_tables.py        | A change under `src` does not leave a table of mutants looking for the code it replaced: the tables still fit the code they break.
+scripts/check        | tests/scripts/check/test_mutant_tables.py        | The tables of mutants this repository keeps still fit the code they break.
+scripts/examples     | tests/scripts/examples/test_example_albums.py    | The albums the example collection is browsed with: one per deck under each scene, one per form.
+scripts/examples     | tests/scripts/examples/test_example_folders.py   | The collection of examples is written inside the folder it is gathered in.
+.tooling/repo/test-areas.txt | tests/scripts/check/test_test_areas.py | Every test file is in one area, and a change of one package of src selects the tests of that package alone.

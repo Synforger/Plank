@@ -1,0 +1,8 @@
+# The promises kept by the tests of installing the toolkit and its plugin: one row is one promise, and the test file that guards it.
+#
+# Format = <what keeps the promise> | <the test file> | <the promise, in one sentence>   (paths from the repository root)
+# Checked by `task lint:test-contracts` (run by `task ci`): every test file under tests/install/ is in a row, and every row
+# names a test file and a guarded path that exist. How to write a row: docs/internals/verification.md.
+
+pyproject.toml | tests/install/test_install.py | Installing the toolkit installs the live preview with it.
+.claude-plugin | tests/install/test_plugin.py  | The repository installs as a Claude Code plugin whose skills Claude can load.

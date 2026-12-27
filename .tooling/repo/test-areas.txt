@@ -5,4 +5,16 @@
 # The table and the globs are written from the repository's root; `**` matches any number of folders.
 # A row of a table is `<guarded thing> | <test file, or "- <why no test can try it>"> | <promise>`.
 
-tests/contracts.txt | . | tests/**/test_*.py preview/tests/test_*.py
+# One area is one folder of tests, so that a change runs the tests of what it touched (.tooling/repo/test-select.txt
+# says what else each area watches). A test file outside every area would never be selected:
+# tests/scripts/check/test_test_areas.py stops it.
+
+tests/checks/contracts.txt | . | tests/checks/**/test_*.py
+tests/compare/contracts.txt | . | tests/compare/**/test_*.py
+tests/deck/contracts.txt   | . | tests/deck/**/test_*.py
+tests/install/contracts.txt | . | tests/install/**/test_*.py
+tests/layout/contracts.txt | . | tests/layout/**/test_*.py
+tests/project/contracts.txt | . | tests/project/**/test_*.py
+tests/review/contracts.txt | . | tests/review/**/test_*.py
+tests/scripts/contracts.txt | . | tests/scripts/**/test_*.py
+preview/tests/contracts.txt | . | preview/tests/test_*.py
