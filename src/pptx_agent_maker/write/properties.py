@@ -7,7 +7,8 @@
 書き直す。
 
 - `app.xml` は、いまの頁から作り直す (= 枚数・隠した頁の数・頁の題)。会社名や管理者は書かない
-- `core.xml` は、1 頁目の題だけを持つ。日時も書かないので、同じ資料からは同じ中身になる
+- `core.xml` は、1 頁目の題と、案件が設定に書いた作成者 (= `[properties] author`) だけを持つ。見本に残る作成者は
+  運ばず、設定に無ければ作成者は空。日時も書かないので、同じ資料からは同じ中身になる
 - 縮小画・独自のプロパティ・コメントとその作成者・タグ・共同編集の履歴・`customXml` は、指す関係と頁の中の参照を
   外す。目次の木 (= `sections.OUTLINE_NS`) は残す
 - 最後に、どの関係からも辿れない部品を消す (= 落とした見本の頁だけが指していた物も、ここで消える)
@@ -52,8 +53,11 @@ LABEL_PREFIX = "MSIP_Label_"
 TITLES_HEADING = "Slide Titles"
 
 
-def write_properties(path: Path | str) -> None:
-    """Rewrite the properties of the deck at `path` from its pages, and take away what no page shows."""
+def write_properties(path: Path | str, *, author: str = "") -> None:
+    """Rewrite the properties of the deck at `path` from its pages, and take away what no page shows.
+
+    `author` is the name the project gives as the deck's author; without one the deck names nobody.
+    """
     path = Path(path)
     pages = read(path)
     infos, parts = read_package(path)
@@ -64,7 +68,7 @@ def write_properties(path: Path | str) -> None:
         if kind == "extended-properties":
             parts[target] = _app(titles, _hidden(parts, pages))
         elif kind == "core-properties":
-            parts[target] = _core(titles[0] if titles else "")
+            parts[target] = _core(titles[0] if titles else "", author)
         elif kind == "custom-properties":
             _keep_labels(parts, target)
     _drop_unreachable(parts)
@@ -173,10 +177,12 @@ def _app(titles: Sequence[str], hidden: int) -> bytes:
     return part_bytes(root)
 
 
-def _core(title: str) -> bytes:
-    """`core.xml` holding the title alone."""
+def _core(title: str, author: str) -> bytes:
+    """`core.xml` holding the title, and the author when there is one."""
     root = etree.Element(f"{{{CORE_NS}}}coreProperties", nsmap={"cp": CORE_NS, "dc": DC_NS})
     etree.SubElement(root, f"{{{DC_NS}}}title").text = title
+    if author:
+        etree.SubElement(root, f"{{{DC_NS}}}creator").text = author
     return part_bytes(root)
 
 

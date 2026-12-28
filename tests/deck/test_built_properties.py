@@ -35,6 +35,7 @@ from pptx_agent_maker.checks import run_all  # noqa: E402
 from pptx_agent_maker.deck.build import build  # noqa: E402
 from pptx_agent_maker.project import Workspace, create  # noqa: E402
 from pptx_agent_maker.project.files.manifest import Manifest  # noqa: E402
+from pptx_agent_maker.project.files.workspace import WorkspaceError  # noqa: E402
 from pptx_agent_maker.write import write_properties  # noqa: E402
 from deck.test_deck import a_specimen, make_dot  # noqa: E402
 
@@ -244,6 +245,48 @@ class NothingOfTheOldDeckIsCarried(unittest.TestCase):
         self.assertEqual("", Presentation(str(self.deck)).core_properties.author)
         self.assertEqual([], [found for found in run_all(self.deck)
                               if found.check in ("stale_properties", "untyped_parts")])
+
+
+class TheAuthorIsTheOneTheSettingsName(unittest.TestCase):
+    """The specimen was saved by somebody; the deck names whom the settings name, or nobody."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name) / "project"
+        create(self.root)
+        a_specimen(self.root / "specimen.pptx", ["一枚目"])
+        rewrite(self.root / "specimen.pptx", replaced={"docProps/core.xml": STALE_CORE.encode()})
+        (self.root / "deck.toml").write_text(
+            'specimen = "specimen.pptx"\nout = "built.pptx"\n\n[[pages]]\nkind = "copy"\npage = 1\n', encoding="utf-8")
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def _author(self, settings: str) -> str:
+        (self.root / "workspace.toml").write_text(settings, encoding="utf-8")
+        workspace = Workspace.load(self.root)
+        deck = build(workspace, Manifest.load(workspace.manifest("deck")))
+        return Presentation(str(deck)).core_properties.author
+
+    def test_the_name_in_the_settings_is_the_author(self) -> None:
+        self.assertEqual("見本 & 会社", self._author('[properties]\nauthor = "見本 & 会社"\n'))
+
+    def test_without_a_name_the_author_is_empty(self) -> None:
+        self.assertEqual("", self._author(""))
+
+    def test_a_template_names_the_author_of_the_projects_that_point_at_it(self) -> None:
+        template = Path(self.tmp.name) / "template"
+        template.mkdir()
+        (template / "workspace.toml").write_text('[properties]\nauthor = "見本の会社"\n', encoding="utf-8")
+        self.assertEqual("見本の会社", self._author('template = "../template"\n'))
+        self.assertEqual("", self._author('template = "../template"\n\n[properties]\nauthor = ""\n'))
+
+    def test_a_setting_that_names_nobody_is_refused(self) -> None:
+        for settings, said in (('[properties]\nauthor = 3\n', "a name in quotes"),
+                               ('[properties]\nauthro = "見本の会社"\n', "'authro' is not a key"),
+                               ('properties = "見本の会社"\n', "is a table")):
+            with self.subTest(settings), self.assertRaisesRegex(WorkspaceError, said):
+                self._author(settings)
 
 
 class TheOutlineStaysAndHiddenPagesAreCounted(unittest.TestCase):

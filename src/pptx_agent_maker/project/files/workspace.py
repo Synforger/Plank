@@ -34,6 +34,9 @@
 案件で 1 組足すためにテンプレートの組を全部写すことになり、テンプレートの組が増減しても写しは黙って古いまま残った。
 テンプレートの組を外す書き方は無い (= 外すのはテンプレートの側で)。
 
+組んだ資料の作成者の欄に入る名前は `[properties] author` に書く。書かなければ欄は空で、見本の pptx に残る作成者は
+使わない。テンプレートに書けばそれを指す案件の全部に入り、案件が `author = ""` と書けば、その案件だけ空になる。
+
 守っているのは 2 つ:
 
 * **案件が repo の中を指していたら拒む** ― 中に置けば commit に入り、push に入る
@@ -60,6 +63,8 @@ RESERVED = (FILENAME, "recipes.toml")
 OWN_KEYS = ("root", "paths", "template")
 #: テンプレートの物に案件の物を足す配列 (= 表と鍵の組。ほかの配列は案件の物が丸ごと勝つ)
 ADDED_LISTS = (("checks", ALLOWED),)
+#: `[properties]` に書ける鍵 (= 組んだ file のプロパティのうち、頁からは決まらない物)
+PROPERTIES = ("author",)
 
 
 def _folder(root: Path, named: dict, name: str, default: str) -> Path:
@@ -84,6 +89,8 @@ class Workspace:
     look: dict = field(default_factory=dict)
     #: 指しているテンプレートの folder (= `template`。写して持つ案件は None)
     template: Path | None = None
+    #: 組んだ資料の作成者の欄に入れる名前 (= `[properties] author`。空なら欄も空)
+    author: str = ""
 
     @classmethod
     def load(cls, path: Path | str) -> "Workspace":
@@ -127,6 +134,7 @@ class Workspace:
             settings=data,
             look=look,
             template=template,
+            author=_author(path, data),
             **{name: _folder(root, folders, name, where) for name, where in FOLDERS.items()},
         )
 
@@ -199,6 +207,20 @@ class Workspace:
         if not path.exists():
             raise WorkspaceError(f"{what} not found: {path}")
         return path
+
+
+def _author(path: Path, settings: dict) -> str:
+    """The name `[properties] author` gives, or "" when the settings give none."""
+    properties = settings.get("properties", {})
+    if not isinstance(properties, dict):
+        raise WorkspaceError(f"{path.name}: `properties` is a table — write [properties], then author = \"<name>\"")
+    unknown = sorted(set(properties) - set(PROPERTIES))
+    if unknown:
+        raise WorkspaceError(f"{path.name}: {unknown[0]!r} is not a key of [properties], use {', '.join(PROPERTIES)}")
+    author = properties.get("author", "")
+    if not isinstance(author, str):
+        raise WorkspaceError(f"{path.name}: [properties] author is a name in quotes, not {author!r}")
+    return author.strip()
 
 
 def _uses_of(settings: dict) -> set[str]:

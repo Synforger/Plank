@@ -6,8 +6,14 @@ tests = ["tests/deck/test_built_properties.py", "tests/checks/test_stale_propert
 [[mutant]]
 name = "a build does not write the properties again"
 file = "src/pptx_agent_maker/deck/build.py"
-old = "        write_properties(work)\n"
+old = "        write_properties(work, author=workspace.author)\n"
 new = ""
+
+[[mutant]]
+name = "a build does not hand on the author the settings name"
+file = "src/pptx_agent_maker/deck/build.py"
+old = "write_properties(work, author=workspace.author)"
+new = "write_properties(work)"
 
 [[mutant]]
 name = "the check does not look at the slide count"
