@@ -53,6 +53,12 @@ assets = "assets"       # images and other material, one folder per round
 # scale = 0.6           # its spacing, as a ratio of a deck to be read...
 # pad = 0.15            # ...or a distance by itself, in cm (the reference lists them)
 
+# The name in the author field of a built deck's file properties. Left out, the field is empty:
+# the author the specimen was saved with is never carried over.
+#
+# [properties]
+# author = "<company>"
+
 # Words the specimen leaves behind. A copied page that still says one of these
 # was never reworded, and the check after the build stops it.
 [checks]

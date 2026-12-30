@@ -18,7 +18,7 @@ macOS で LibreOffice を `.app` として入れた場合、 `soffice` が PATH 
 
 ```bash
 git clone <このリポジトリ>
-cd pptx-live-preview
+cd Plank/preview
 uv sync        # .venv 作成 + 本体と dev group (pytest, build) を install。 `uv run` も初回に同じことをする
 ```
 

@@ -1,7 +1,9 @@
-# pptx-agent-maker
+# Plank
 
 > Build slide decks by **declaring structure, not coordinates** — so the same kind of page comes
 > out the same way every week, and an agent writing one cannot put anything outside the page.
+
+The package, the command and the Claude Code plugin are named `pptx-agent-maker`.
 
 ## Why
 
@@ -154,7 +156,7 @@ how to edit a `.pptx` the toolkit did not build. Install the toolkit itself firs
 "Three layers"); the plugin adds the instructions, not the commands.
 
 ```bash
-claude plugin marketplace add Synforger/pptx-agent-maker
+claude plugin marketplace add Synforger/Plank
 claude plugin install pptx-agent-maker@pptx-agent-maker
 ```
 

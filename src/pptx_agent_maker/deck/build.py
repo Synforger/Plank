@@ -147,7 +147,7 @@ def build(workspace: Workspace, manifest: Manifest, *, out: Path | str | None = 
                         page.replace(old, new)
         tree = outline(manifest, lambda number: read(work)[number - 1].headline())
         write_sections(work, sections_of(tree), tree)
-        write_properties(work)
+        write_properties(work, author=workspace.author)
     remember(destination)
     return destination
 
