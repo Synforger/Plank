@@ -1,7 +1,9 @@
-# pptx-agent-maker
+# Plank
 
 > **座標ではなく構造で頁を宣言する**デッキ組み立て基盤。同じ役割の頁が毎週同じ形で出て、
 > 頁を書く側 (= 人でもエージェントでも) が頁の外に物を置けない。
+
+package・コマンド・Claude Code の plugin の名前は `pptx-agent-maker`。
 
 ## なぜ
 
@@ -108,7 +110,7 @@ cd <案件のフォルダ> && task build -- example
 コマンドは足さない。
 
 ```bash
-claude plugin marketplace add Synforger/pptx-agent-maker
+claude plugin marketplace add Synforger/Plank
 claude plugin install pptx-agent-maker@pptx-agent-maker
 ```
 
