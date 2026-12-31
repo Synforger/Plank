@@ -22,6 +22,7 @@ from ._shapes import _bar, _diamond, _ellipse, _figure, _fill, _polygon, _tick
 from ._words import _text
 from ._chart import _chart
 from ._table import _table
+from ._workbook import drop_workbook_times
 
 #: 頁番号の欄の id。何の欄かは `type` が言い、id は欄を見分けるだけ (= どの頁も同じ値でよい)
 NUMBER_FIELD = "{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}"
@@ -107,6 +108,7 @@ def save(deck: Presentation, path: Path | str) -> Path:
     """Write the deck out, with the properties of its own pages, and hand back where it landed."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    drop_workbook_times(deck)
     deck.save(str(path))
     write_properties(path)
     return path
