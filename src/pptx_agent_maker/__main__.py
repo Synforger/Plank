@@ -754,8 +754,12 @@ def main(argv: list[str] | None = None) -> int:
             return 1 if stopping(findings) else 0
 
         from .deck.build import build, figureless_lines, theme_of
+        from .project.commands.refresh import refresh_for_build
 
         manifest = Manifest.load(workspace.manifest(args.manifest))
+        # 組む前に、案件に写した手順書と task を新しくする (= 古い手順で組んだまま気づかない)
+        for line in refresh_for_build(workspace.root, trial=args.out is not None):
+            print(line)
         built_deck = build(workspace, manifest, out=args.out)
         first_number = first_slide_number(built_deck)
         counted = f"; the page numbers printed start at {first_number}" if first_number != 1 else ""
@@ -763,12 +767,6 @@ def main(argv: list[str] | None = None) -> int:
         # 図の規則を `no_figure` で通した頁は、通した言葉ごと 1 行ずつ (= 検査を飛ばした時も出す)
         for line in figureless_lines(manifest, first_number):
             print(line)
-        # 案件に写した手順書と task が、このツールの物と違えば言う (= 古い手順で組んだまま気づかない)
-        from .project.commands.refresh import stale
-
-        if differ := stale(workspace.root):
-            print(f"note: {len(differ)} of the toolkit's files in this project differ from this toolkit's "
-                  f"(the deck skill, the Taskfile) — `task refresh` takes them, keeping the ones it replaces")
         if args.skip_checks:
             return 0
         # 焼いた deck を読み直す検査と、manifest を読む検査を、1 つの報告に並べる

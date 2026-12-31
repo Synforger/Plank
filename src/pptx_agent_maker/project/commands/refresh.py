@@ -13,6 +13,9 @@
 ⚠ **手で直した file は、黙って置き換えない。**前に書いた時の指紋 (= `owned_record`) と今の file が
 違えば、新しい版で消える行を見せて止まる。記録の無い案件は、今の file が道具の配った版 (= `owned_history`)
 のどれかと同じなら、手は入っていない。`force` で控えを取って置き換える。
+
+呼ぶのは `refresh` の命令と、manifest から組む `build` (= 組む前に `refresh_for_build`。`force` は使わず、
+置き換えられない時も build は止めずに言う。古い名前の状態の folder は移さない)。
 """
 
 from __future__ import annotations
@@ -31,6 +34,9 @@ from .scaffold import TEMPLATE
 
 #: 案件の持ち物。無ければ雛形を置き、在れば触らない
 PROJECT_TASKFILE = "Taskfile.project.yml"
+
+#: 手順書の folder。ここの file が替わった時は、読み直すように言う
+SKILL_FOLDER = ".claude/skills/deck/"
 
 
 @dataclass(frozen=True)
@@ -88,6 +94,42 @@ def refresh(root: Path | str, *, force: bool = False) -> Refreshed:
         shutil.copy2(TEMPLATE / relative, target)
     save(root, TEMPLATE)
     return Refreshed(changed, added, kept if kept.exists() else None, {}, moved_state)
+
+
+def refresh_for_build(root: Path | str, *, trial: bool = False) -> list[str]:
+    """Bring the toolkit's own files up to date before a build, and return the lines that say what happened.
+
+    What cannot be replaced is told and left, and the build goes on; a project that is up to date gets no line.
+    A `trial` build, and a build of a project that holds only the previous state folder, only say what differs.
+    """
+    root = Path(root)
+    try:
+        differ = stale(root)
+        if not differ:
+            return []
+        # ⚠ 古い名前の folder を移すのは `refresh` の命令だけ (= build は古い folder をそのまま読み書きする)
+        if trial or PREVIOUS_STATE in differ:
+            return [f"note: {len(differ)} of the toolkit's files in this project differ from this toolkit's "
+                    f"(the deck skill, the Taskfile) — `task refresh` takes them, keeping the ones it replaces"]
+        result = refresh(root)
+    except RuntimeError as error:
+        return [f"note: {error}"]
+    except (OSError, ValueError) as error:
+        return [f"note: the toolkit's files in this project could not be brought up to date ({error}); the build "
+                f"goes on, and anything already replaced is kept under {STATE}/replaced/"]
+    if result.held:
+        return [f"note: the toolkit's files in this project were left as they are, because these were edited here: "
+                f"{', '.join(result.held)} — `task refresh` shows what a newer version would drop"]
+
+    updated = result.added + result.changed
+    line = f"note: updated {len(updated)} of the toolkit's files in this project to this toolkit's versions"
+    if result.kept is not None:
+        line += f"; the old ones are kept at {result.kept.relative_to(root).as_posix()}/"
+    skill = [path.removeprefix(SKILL_FOLDER) for path in updated if path.startswith(SKILL_FOLDER)]
+    if skill:
+        line += (f" — the deck skill changed ({', '.join(skill)}): read this version in {SKILL_FOLDER} again "
+                 f"before you go on")
+    return [line]
 
 
 def _differing(root: Path) -> list[str]:

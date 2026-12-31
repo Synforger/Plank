@@ -27,10 +27,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "genera
 import owned_history as table_writer  # noqa: E402  (the script `task owned-history` runs)
 from pptx_agent_maker.__main__ import main  # noqa: E402
 from pptx_agent_maker.project import create  # noqa: E402
+from pptx_agent_maker.project.commands import refresh as refresh_module  # noqa: E402
 from pptx_agent_maker.project.commands.owned_history import known_versions  # noqa: E402
 from pptx_agent_maker.project.commands.owned_record import RECORD, fingerprint, owned_files  # noqa: E402
 from pptx_agent_maker.project.commands.scaffold import TEMPLATE  # noqa: E402
-from pptx_agent_maker.project.files.state_folder import STATE  # noqa: E402
+from pptx_agent_maker.project.files.state_folder import PREVIOUS_STATE, STATE  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 PROJECT_TASKFILE = "Taskfile.project.yml"
@@ -181,19 +182,72 @@ class Refreshing(unittest.TestCase):
         self.assertEqual(own.read_bytes(), (TEMPLATE / PROJECT_TASKFILE).read_bytes())
         self.assertIn(f"added {PROJECT_TASKFILE}", said)
 
-    def _build(self) -> str:
+    def _build(self, *extra: str) -> str:
+        """Build the example deck; the build itself has to succeed."""
         out = io.StringIO()
         with redirect_stdout(out):
-            main(["build", str(self.root), "example"])
+            self.assertEqual(main(["build", str(self.root), "example", *extra]), 0, out.getvalue())
         return out.getvalue()
 
-    def test_a_build_says_when_the_project_holds_an_older_skill(self) -> None:
-        """⚠ 案件の手順書が古いまま組まれた。build も check も何も言わず、版の文字も同じだった。"""
-        self.assertNotIn("task refresh", self._build())
+    def _craft(self) -> bytes:
+        return (self.root / ".claude/skills/deck/craft.md").read_bytes()
+
+    def test_a_build_brings_an_older_skill_up_to_date_before_it_builds(self) -> None:
+        """⚠ 案件の手順書が古いまま組まれた。言うだけの 1 行は読み飛ばされ、古い手順で次の頁を組んだ。"""
+        self.assertNotIn("note:", self._build())
         self._written_by_an_older_toolkit(".claude/skills/deck/craft.md", "# an older craft")
-        self.assertIn("note: 1 of the toolkit's files in this project differ", self._build())
-        self._run()
-        self.assertNotIn("task refresh", self._build())
+        said = self._build()
+        self.assertEqual(self._craft(), (TEMPLATE / ".claude/skills/deck/craft.md").read_bytes())
+        self.assertLess(said.index("note: updated 1 of the toolkit's files"), said.index("built "))
+        kept = list((self.root / STATE / "replaced").rglob("craft.md"))
+        self.assertEqual([p.read_text(encoding="utf-8") for p in kept], ["# an older craft"])
+        self.assertIn(f"kept at {kept[0].parents[3].relative_to(self.root).as_posix()}/", said)
+        self.assertIn("the deck skill changed (craft.md): read this version", said)
+        self.assertNotIn("note:", self._build(), "the next build has nothing to say")
+
+    def test_a_build_that_updates_no_skill_file_does_not_ask_to_read_it_again(self) -> None:
+        self._written_by_an_older_toolkit("Taskfile.yml", "# an older Taskfile")
+        said = self._build()
+        self.assertIn("note: updated 1 of the toolkit's files", said)
+        self.assertNotIn("skill changed", said)
+
+    def test_a_trial_build_only_says_that_the_project_holds_an_older_skill(self) -> None:
+        self._written_by_an_older_toolkit(".claude/skills/deck/craft.md", "# an older craft")
+        said = self._build("--out", str(Path(self.tmp.name) / "try.pptx"))
+        self.assertIn("note: 1 of the toolkit's files in this project differ", said)
+        self.assertEqual(self._craft(), b"# an older craft")
+
+    def test_a_build_replaces_nothing_when_a_file_was_edited_and_names_it(self) -> None:
+        edited = self._edited_by_hand()
+        self._written_by_an_older_toolkit(".claude/skills/deck/craft.md", "# an older craft")
+        said = self._build()
+        self.assertIn("edited here: Taskfile.yml — `task refresh`", said)
+        self.assertIn("built ", said)
+        self.assertEqual((self.root / "Taskfile.yml").read_text(encoding="utf-8"), edited)
+        self.assertEqual(self._craft(), b"# an older craft")
+
+    def test_a_build_of_a_project_with_only_the_previous_state_folder_only_says_what_differs(self) -> None:
+        (self.root / STATE).rename(self.root / PREVIOUS_STATE)
+        (self.root / ".claude/skills/deck/craft.md").write_text("# an older craft", encoding="utf-8")
+        said = self._build()
+        self.assertIn("note: 2 of the toolkit's files in this project differ", said)
+        self.assertEqual(self._craft(), b"# an older craft")
+        self.assertFalse((self.root / STATE).exists())
+
+    def test_a_build_goes_on_when_the_project_holds_both_state_folders(self) -> None:
+        (self.root / PREVIOUS_STATE).mkdir()
+        self._written_by_an_older_toolkit(".claude/skills/deck/craft.md", "# an older craft")
+        said = self._build()
+        self.assertIn(f"this project holds both {PREVIOUS_STATE}/ and {STATE}/", said)
+        self.assertIn("built ", said)
+        self.assertEqual(self._craft(), b"# an older craft")
+
+    def test_a_build_goes_on_when_the_replacement_fails(self) -> None:
+        self._written_by_an_older_toolkit(".claude/skills/deck/craft.md", "# an older craft")
+        with mock.patch.object(refresh_module, "refresh", side_effect=PermissionError("read-only folder")):
+            said = self._build()
+        self.assertIn("could not be brought up to date (read-only folder); the build goes on", said)
+        self.assertIn("built ", said)
 
 
 @unittest.skipUnless(shutil.which("task"), "needs the task runner")
