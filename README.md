@@ -201,6 +201,11 @@ python3 -m pptx_agent_maker hand <project-dir> w1 --to <folder>  # put a dated c
 python3 -m pptx_agent_maker compare before.pptx after.pptx   # which pages differ, by the pixels (= ends with 1 when one does; --asked 3,5-7 tells the pages asked for from the rest)
 ```
 
+`hand` copies the file itself. To place copies with a command of your own, name it in `hand.toml`, in
+the folder `preview.toml` is in (`~/.config/pptx-agent-maker/`, or
+`$AGENT_PLATFORM_ROOT/config/pptx-agent-maker/` when that is set): `place = "~/bin/put-file"` is run as
+`<command> <copy> <folder>`, and an exit code other than 0 stops the hand-over.
+
 A `workspace.toml` that points inside this repository is refused, and a missing asset stops the
 build rather than being passed on as a path.
 

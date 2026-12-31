@@ -2343,8 +2343,7 @@ task hand -- w1 --to <folder>
 渡した中身は、資料の隣の道具の置き場 (`.deck`) の `handed.json` と `handed` の folder に控える (= 中身は資料ごとに
 新しい方から 3 本)。
 
-**置き方は機械の設定で替えられる。**設定の folder (= `~/.config/pptx-agent-maker/`。`$AGENT_PLATFORM_ROOT` が在れば
-`<根>/config/pptx-agent-maker/`) の `hand.toml` に書く:
+**置き方は機械の設定で替えられる。**機械の設定の folder (= 場所は道具の README の、命令の一覧の下) の `hand.toml` に書く:
 
 ```toml
 place = "~/bin/put-file"
