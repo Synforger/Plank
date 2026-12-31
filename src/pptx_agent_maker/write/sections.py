@@ -73,7 +73,7 @@ def write_sections(path: Path | str, sections: Sequence[Section], outline: Seque
     parts[PRESENTATION] = part_bytes(root)
     if outline:
         _write_outline(parts, outline, slide_ids)
-    write_package(path, ((infos.get(name) or _new_info(name, infos[PRESENTATION]), data) for name, data in parts.items()))
+    write_package(path, ((infos.get(name) or _new_info(name), data) for name, data in parts.items()))
 
 
 def _clear(root: etree._Element) -> bool:
@@ -110,9 +110,9 @@ def _write(root: etree._Element, sections: Sequence[Section], slide_ids: Sequenc
     holder.insert(0, ext)
 
 
-def _new_info(name: str, like: zipfile.ZipInfo) -> zipfile.ZipInfo:
-    """The entry of a part the deck did not have: dated as the deck's own parts are, so a rebuilt deck is the same bytes."""
-    info = zipfile.ZipInfo(name, date_time=like.date_time)
+def _new_info(name: str) -> zipfile.ZipInfo:
+    """The entry of a part the deck did not have (= compressed as its other parts are)."""
+    info = zipfile.ZipInfo(name)
     info.compress_type = zipfile.ZIP_DEFLATED
     return info
 

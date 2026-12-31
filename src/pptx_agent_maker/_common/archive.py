@@ -38,6 +38,9 @@ SLIDE_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships
 
 CONTENT_TYPES = "[Content_Types].xml"
 
+#: the date every entry of a written package carries (= the first day a zip can hold)
+ZIP_EPOCH = (1980, 1, 1, 0, 0, 0)
+
 
 def read_package(path: Path) -> tuple[dict[str, zipfile.ZipInfo], dict[str, bytes]]:
     """Every entry of a packed deck: how the zip lists it, and its bytes (= both by part name, in the zip's order)."""
@@ -47,11 +50,16 @@ def read_package(path: Path) -> tuple[dict[str, zipfile.ZipInfo], dict[str, byte
 
 
 def write_package(path: Path, entries: Iterable[tuple[zipfile.ZipInfo, bytes]]) -> None:
-    """Replace the deck at `path` with these entries in one go (= a write that stops halfway leaves it as it was)."""
+    """Replace the deck at `path` with these entries in one go (= a write that stops halfway leaves it as it was).
+
+    Every entry is dated `ZIP_EPOCH`, whatever date it came with: a built deck goes through here last, so building the
+    same manifest again gives the same bytes.
+    """
     scratch = path.with_name(path.name + ".rewrite")
     try:
         with zipfile.ZipFile(scratch, "w") as rewritten:
             for info, data in entries:
+                info.date_time = ZIP_EPOCH
                 rewritten.writestr(info, data)
         os.replace(scratch, path)
     finally:
