@@ -2187,6 +2187,42 @@ stale_properties = false  # 前の資料の残ったプロパティの検査を�
 `[checks.avoid]` はテンプレートの folder の `workspace.toml` にも書ける。テンプレートと案件の両方に書くと
 鍵 (= 使わない語) ごとに重なり、同じ語は案件の代わりの語が勝つ。案件は `false` でテンプレートの語を外せる。
 
+## 資料の出来を数える (= `tally`)
+
+```bash
+task tally              # 資料ごとと検査ごとの数
+task tally -- --json    # 同じ数を JSON で
+task tally -- --names   # どの資料かを manifest の名前で添える (= 手元で見分ける時)
+```
+
+```text
+deck 1
+  builds             3
+  first build hits   long_card 1, loose_picture 4
+  last build hits    loose_picture 1
+  hand edits taken   1
+  pages in them      5 passed unchanged, 2 changed, 0 added, 1 removed
+
+checks, over every deck with a recorded build (fewer / more: how the decks moved, one by one)
+  check          first  last  fewer  more
+  long_card          1     0      1     0
+  loose_picture      4     1      3     0
+Not counted: corrections that were asked for in conversation.
+```
+
+- **数える元は 2 つの記録**。`task build` が検査まで通すたびに、道具の置き場 (`.deck`) の `builds.jsonl` に 1 行 (= 時刻・manifest の名前・
+  頁の数・検査の名前ごとの当たりの数。頁の文や題は残さない) を足し、`review --apply` が同じ場所の `reviews.jsonl` に
+  頁ごとの行を足す。`--out` の試し・`--skip-checks`・頁の並べ替え (`move`) の回は残らない
+- **資料は manifest 1 つが 1 本** (= 次の回の manifest は別の資料)。記録に出た順に `deck 1`・`deck 2` と呼ぶ。
+  出力を案件の外へ貼れるように、名前は `--names` を付けた時だけ出る
+- `first build hits` と `last build hits` は、記録の在る最初の回と最後の回の当たり。途中の回だけで当たった物は出ない
+- 検査の表の `first`・`last` は資料の合計。`fewer` は当たりが減った資料の減った分、`more` は増えた資料の増えた分。
+  数えるのは当たりの数だけなので、`fewer` には頁ごと消した分も入り、1 本の資料の中で直した数と新しく出た数は
+  打ち消し合う
+- `pages in them` は取り込みの記録の行を数える (= 2 回取り込んだ資料の頁は 2 回数える)
+- **記録の無い所は `not recorded`・`none recorded` と言い、0 とは書かない**
+- 会話で言われて直した物は数に入らない
+
 ## 絵の枠を読む
 
 ```bash

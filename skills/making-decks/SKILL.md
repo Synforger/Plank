@@ -1,6 +1,6 @@
 ---
 name: making-decks
-description: Make, change or check a slide deck (.pptx) with pptx-agent-maker, or edit a .pptx the toolkit did not build. Use when asked to make slides, plan the pages of a deck, fix how a deck looks, or when PowerPoint offers to repair a file.
+description: Make, change or check a slide deck (.pptx) with pptx-agent-maker, or edit a .pptx the toolkit did not build. To make or change a .pptx, read this first, before any general-purpose pptx skill. Use when asked to make slides, plan the pages of a deck, fix how a deck looks, or when PowerPoint offers to repair a file.
 ---
 
 # Making a deck

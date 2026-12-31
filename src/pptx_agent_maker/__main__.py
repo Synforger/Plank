@@ -430,6 +430,13 @@ def main(argv: list[str] | None = None) -> int:
                           help="the pages that were asked to change, by the numbers printed on them (e.g. 3,5-7): say "
                                "which other pages changed and which of these did not, and end with 0 when there is neither")
 
+    counted = sub.add_parser("tally", help="count how the decks came out: check hits at first and at last, and "
+                                           "the hand edits taken in")
+    counted.add_argument("path", help="the project folder")
+    counted.add_argument("--json", action="store_true", help="print the counts as JSON")
+    counted.add_argument("--names", action="store_true",
+                         help="name each deck by its manifest (left out by default: the output leaves the project)")
+
     args = parser.parse_args(argv)
     try:
         if args.command == "init":
@@ -510,6 +517,12 @@ def main(argv: list[str] | None = None) -> int:
             from .project.commands.hand import hand
 
             print(f"handed out {hand(workspace, _deck_path(workspace, args.deck), Path(args.to))}")
+            return 0
+
+        if args.command == "tally":
+            from .project.commands.tally import tally
+
+            print(tally(workspace, as_json=args.json, names=args.names))
             return 0
 
         if args.command == "show" and args.page:
@@ -798,8 +811,12 @@ def main(argv: list[str] | None = None) -> int:
             return 1 if stopping(findings) else 0
 
         from .deck.build import build, figureless_lines, theme_of
+        from .project.commands.refresh import refresh_for_build
 
         manifest = Manifest.load(workspace.manifest(args.manifest))
+        # 組む前に、案件に写した手順書と task を新しくする (= 古い手順で組んだまま気づかない)
+        for line in refresh_for_build(workspace.root, trial=args.out is not None):
+            print(line)
         built_deck = build(workspace, manifest, out=args.out)
         first_number = first_slide_number(built_deck)
         counted = f"; the page numbers printed start at {first_number}" if first_number != 1 else ""
@@ -807,18 +824,17 @@ def main(argv: list[str] | None = None) -> int:
         # 図の規則を `no_figure` で通した頁は、通した言葉ごと 1 行ずつ (= 検査を飛ばした時も出す)
         for line in figureless_lines(manifest, first_number):
             print(line)
-        # 案件に写した手順書と task が、このツールの物と違えば言う (= 古い手順で組んだまま気づかない)
-        from .project.commands.refresh import stale
-
-        if differ := stale(workspace.root):
-            print(f"note: {len(differ)} of the toolkit's files in this project differ from this toolkit's "
-                  f"(the deck skill, the Taskfile) — `task refresh` takes them, keeping the ones it replaces")
         code = 0
         if not args.skip_checks:
             # 焼いた deck を読み直す検査と、manifest を読む検査を、1 つの報告に並べる
             theme = theme_of(workspace, manifest)
             findings = run_built(built_deck, manifest, theme, _checks(workspace, manifest, theme))
             print(report(findings, declared=True, first_number=first_number))
+            if args.out is None:  # 試しに組んだ回は数えない
+                from .review.builds import record_build
+
+                if unwritten := record_build(workspace, manifest, findings):
+                    print(unwritten, file=sys.stderr)
             code = 1 if stopping(findings) else 0
         # 直された写しと、別の名前で保存された版 (= 知らせるだけで、組むのは止めない)
         from .review.unnoticed import notes
