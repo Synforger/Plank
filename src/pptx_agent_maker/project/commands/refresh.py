@@ -15,7 +15,8 @@
 のどれかと同じなら、手は入っていない。`force` で控えを取って置き換える。
 
 呼ぶのは `refresh` の命令と、manifest から組む `build` (= 組む前に `refresh_for_build`。`force` は使わず、
-置き換えられない時も build は止めずに言う。古い名前の状態の folder は移さない)。
+置き換えられない時も build は止めずに言う。この道具の知らない版の file が在る時も替えない。古い名前の状態の
+folder は移さない)。
 """
 
 from __future__ import annotations
@@ -100,6 +101,7 @@ def refresh_for_build(root: Path | str, *, trial: bool = False) -> list[str]:
     """Bring the toolkit's own files up to date before a build, and return the lines that say what happened.
 
     What cannot be replaced is told and left, and the build goes on; a project that is up to date gets no line.
+    A file this toolkit never handed out, though nobody edited it, may come from a newer toolkit: nothing is replaced.
     A `trial` build, and a build of a project that holds only the previous state folder, only say what differs.
     """
     root = Path(root)
@@ -111,6 +113,13 @@ def refresh_for_build(root: Path | str, *, trial: bool = False) -> list[str]:
         if trial or PREVIOUS_STATE in differ:
             return [f"note: {len(differ)} of the toolkit's files in this project differ from this toolkit's "
                     f"(the deck skill, the Taskfile) — `task refresh` takes them, keeping the ones it replaces"]
+        # ⚠ 手が入ったかを先に見る (= 手で直した file も表に無い)。手の入った file と、状態の folder が両方在る時は、
+        # `refresh` が理由を言う
+        files = _differing(root)
+        if not both_exist(root) and not _held(root, files) and (unknown := _unknown(root, files)):
+            return [f"note: nothing of the toolkit's files in this project was replaced: this toolkit does not know "
+                    f"the version of {', '.join(unknown)} (a newer toolkit may have written it) — `task refresh` "
+                    f"replaces the toolkit's files here with this toolkit's versions"]
         result = refresh(root)
     except RuntimeError as error:
         return [f"note: {error}"]
@@ -137,6 +146,15 @@ def _differing(root: Path) -> list[str]:
     return [relative for relative in owned_files(TEMPLATE)
             if not (root / relative).is_file()
             or not filecmp.cmp(TEMPLATE / relative, root / relative, shallow=False)]
+
+
+def _unknown(root: Path, differing: list[str]) -> list[str]:
+    """The files the project holds in a version this toolkit never handed out (= not in `owned_history`).
+
+    ⚠ 新しい版が file を過去の中身へ戻した時は、古い道具もその中身を知っているので、置き換える。
+    """
+    return [relative for relative in differing
+            if (root / relative).is_file() and fingerprint(root / relative) not in known_versions(relative)]
 
 
 def _held(root: Path, differing: list[str]) -> dict[str, list[str]]:

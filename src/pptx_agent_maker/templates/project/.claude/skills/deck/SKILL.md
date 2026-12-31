@@ -26,6 +26,8 @@ description: Build or change a slide deck with the `deck` command. Use when aske
    - **`the deck skill changed` の行が出たら、この手順書を読み直してから続ける**
    - 手を入れた道具の file が 1 つでも在ると、何も替えずに file の名前を言う。`task refresh` で消える行を見て、
      案件の物は `Taskfile.project.yml` へ移す
+   - `this toolkit does not know the version of` の行が出たら、案件の手順書はこの道具より新しいかもしれない。道具を
+     新しくして組み直す。この道具の版に戻してよいと分かった時だけ `task refresh`
    - 道具を更新した直後は、手を付ける前に `task refresh` を打つと、始めから新しい手順で考えられる
 1. **材料を最後まで読む** ― 計画書・報告書・引き継ぎの資料・前の回の資料と manifest (= 頁ごとの `why` に、
    前に決めた方針が在る)・案件の説明のページ・前の会話で決めた事。途中で止めて組み始めない
