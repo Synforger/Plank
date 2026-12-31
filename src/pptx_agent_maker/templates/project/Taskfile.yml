@@ -116,6 +116,12 @@ tasks:
     cmds:
       - '{{.MAKER}} review . {{.CLI_ARGS}}'
 
+  hand:
+    desc: 人に渡す写しを作って folder に置く (= task hand -- w1 --to <folder>)
+    deps: [toolkit]
+    cmds:
+      - '{{.MAKER}} hand . {{.CLI_ARGS}}'
+
   refresh:
     desc: 更新したツールの task と手順書を、この案件に入れる
     deps: [toolkit]

@@ -1,0 +1,154 @@
+# Handing a deck out and taking an edited version back: each way of breaking it, and the tests must go red.
+# Run with `task mutate -- tests/mutants/handed.toml`.
+
+tests = ["tests/project/test_hand.py", "tests/review/test_handed.py"]
+
+[[mutant]]
+name = "a deck edited by hand is handed out"
+file = "src/pptx_agent_maker/project/commands/hand.py"
+old = "if touched_by_hand(deck):"
+new = "if False:"
+
+[[mutant]]
+name = "a file of the same name is not looked for"
+file = "src/pptx_agent_maker/project/commands/hand.py"
+old = "while name_key(name) in used or (to / name).exists():"
+new = "while name_key(name) in used:"
+
+[[mutant]]
+name = "a name used for another folder is used again"
+file = "src/pptx_agent_maker/project/commands/hand.py"
+old = "while name_key(name) in used or (to / name).exists():"
+new = "while (to / name).exists():"
+
+[[mutant]]
+name = "the project's author is not written"
+file = "src/pptx_agent_maker/project/commands/hand.py"
+old = "write_properties(copy, author=workspace.author)"
+new = "write_properties(copy)"
+
+[[mutant]]
+name = "the machine's command is not used"
+file = "src/pptx_agent_maker/project/commands/hand.py"
+old = "return str(Path(place.strip()).expanduser())"
+new = "return None"
+
+[[mutant]]
+name = "a command that fails is taken as done"
+file = "src/pptx_agent_maker/project/commands/hand.py"
+old = "if done.returncode != 0:"
+new = "if False:"
+
+[[mutant]]
+name = "every kept content stays"
+file = "src/pptx_agent_maker/review/handed.py"
+old = "for name in of_this_deck[:-KEPT]:"
+new = "for name in []:"
+
+[[mutant]]
+name = "the preview is given a copy of an earlier build"
+file = "src/pptx_agent_maker/review/handed.py"
+old = "and one.deck_sha256 == now and"
+new = "and"
+
+[[mutant]]
+name = "the preview is given a changed copy"
+file = "src/pptx_agent_maker/review/handed.py"
+old = "and digest(one.copy) == one.sha256:"
+new = ":"
+
+[[mutant]]
+name = "the preview is given nothing"
+file = "src/pptx_agent_maker/project/commands/preview_editor.py"
+old = "return newest_of(Path(pptx).resolve())"
+new = "return None"
+
+[[mutant]]
+name = "a changed copy is not told"
+file = "src/pptx_agent_maker/review/unnoticed.py"
+old = "if one.copy.is_file() and digest(one.copy) not in settled:"
+new = "if False:"
+
+[[mutant]]
+name = "only the name makes a file an edited version"
+file = "src/pptx_agent_maker/review/unnoticed.py"
+old = "if not (_starts(file, deck.stem) or _has_outline(file)):"
+new = "if not _starts(file, deck.stem):"
+
+[[mutant]]
+name = "only the outline makes a file an edited version"
+file = "src/pptx_agent_maker/review/unnoticed.py"
+old = "if not (_starts(file, deck.stem) or _has_outline(file)):"
+new = "if not _has_outline(file):"
+
+[[mutant]]
+name = "a copy as it was handed out is told when it lands elsewhere"
+file = "src/pptx_agent_maker/review/unnoticed.py"
+old = "settled = {one.sha256 for one in copies} | taken"
+new = "settled = taken"
+
+[[mutant]]
+name = "the files of the manifests are told"
+file = "src/pptx_agent_maker/review/unnoticed.py"
+old = "if name_key(file.name) in ledger or file.resolve() in not_edits:"
+new = "if name_key(file.name) in ledger:"
+
+[[mutant]]
+name = "a broken record stops the build"
+file = "src/pptx_agent_maker/review/unnoticed.py"
+old = "except (OSError, ValueError) as reason:  # a record"
+new = "except OSError as reason:  # a record"
+
+[[mutant]]
+name = "what was taken in is not marked"
+file = "src/pptx_agent_maker/review/take/apply.py"
+old = "mark_taken(deck.parent, digest(shelved))"
+new = "pass"
+
+[[mutant]]
+name = "the file elsewhere is remembered where it stands"
+file = "src/pptx_agent_maker/review/take/apply.py"
+old = "mark_taken(deck.parent, digest(shelved))"
+new = "mark_taken(deck.parent, digest(shelved)); remember(edited)"
+
+[[mutant]]
+name = "looking at a file elsewhere keeps a copy beside it"
+file = "src/pptx_agent_maker/__main__.py"
+old = "shelved = None if source is not None else keep_safe(edited)"
+new = "shelved = keep_safe(edited)"
+
+[[mutant]]
+name = "an old copy is taken in over a rebuild"
+file = "src/pptx_agent_maker/review/take/apply.py"
+old = "and (reference == current or not _same_pages(reference, current))):"
+new = "and False):"
+
+[[mutant]]
+name = "a copy is known only where it was put"
+file = "src/pptx_agent_maker/review/handed.py"
+old = "return next((one for one in reversed(found) if name_key(one.copy.name) == name_key(file.name)), None)"
+new = "return None"
+
+[[mutant]]
+name = "a copy of another deck is read against this one"
+file = "src/pptx_agent_maker/review/take/baseline.py"
+old = "if copy.deck != name_key(deck.name):"
+new = "if False:"
+
+[[mutant]]
+name = "an unchanged copy is taken in"
+file = "src/pptx_agent_maker/review/take/apply.py"
+old = "if found in set(built(deck.parent).values()) | ({copy.sha256} if copy else set()):"
+new = "if False:"
+
+[[mutant]]
+name = "a file is taken in twice"
+file = "src/pptx_agent_maker/review/take/apply.py"
+old = "if found in taken(deck.parent):"
+new = "if False:"
+
+[[mutant]]
+name = "a changed copy beside the deck is told twice"
+file = "src/pptx_agent_maker/review/unnoticed.py"
+old = "not_edits = {one.copy.resolve() for one in copies}"
+new = "not_edits = set()"

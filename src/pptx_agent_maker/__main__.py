@@ -411,6 +411,14 @@ def main(argv: list[str] | None = None) -> int:
                                "manifest can say them, the edited page itself where it cannot")
     reviewed.add_argument("--against", default=None,
                           help="the machine-built deck to compare with (default: the last shelved copy)")
+    reviewed.add_argument("--from", dest="source", default=None, metavar="PPTX",
+                          help="an edited version kept under another name or elsewhere (= a handed copy, a "
+                               "\"save as\"): read its edits, and leave its folder as it is")
+
+    handing = sub.add_parser("hand", help="put a copy of a built deck in a folder, to give to someone")
+    handing.add_argument("path", help="the project folder")
+    handing.add_argument("deck", help="a built deck in the project")
+    handing.add_argument("--to", required=True, metavar="FOLDER", help="the folder the copy goes into")
 
     compared = sub.add_parser("compare", help="compare two versions of a deck: the pixels that differ on each page, and what was added, removed or moved")
     compared.add_argument("before", help="the deck as it was")
@@ -494,6 +502,13 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         workspace = Workspace.load(args.path)
+        if args.command == "hand":
+            _use_checkout_preview()  # 機械の設定の folder は、プレビューの部品が引く
+            from .project.commands.hand import hand
+
+            print(f"handed out {hand(workspace, _deck_path(workspace, args.deck), Path(args.to))}")
+            return 0
+
         if args.command == "show" and args.page:
             from .deck.pages.swap import SwapError, describe
 
@@ -693,7 +708,7 @@ def main(argv: list[str] | None = None) -> int:
             from .review.take.apply import ApplyError, apply
 
             try:
-                done = apply(workspace, args.deck)
+                done = apply(workspace, args.deck, Path(args.source).expanduser() if args.source else None)
             except (ApplyError, ManifestError) as error:
                 print(f"error: {error}", file=sys.stderr)
                 return 1
@@ -703,23 +718,37 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  {note}")
             print("  checked: built again, every page reads and shows as it was edited")
             print(f"  recorded page by page in {done.recorded_at.relative_to(workspace.root)}")
+            if done.from_elsewhere:
+                print(f"  the deck itself is still the version before the edit: task build -- {done.manifest.stem}")
             return 0
 
         if args.command == "review":
             from .review import as_manifest_entries, changes, frame_changes, keep_safe, last_machine_build, moves
 
             edited = _deck_path(workspace, args.deck)
+            deck, source = edited, Path(args.source).expanduser() if args.source else None
+            if source is not None:
+                from .review.take.baseline import baseline
+
+                if not source.is_file():
+                    print(f"error: no file at {source}", file=sys.stderr)
+                    return 1
+                edited = source
             # ⚠ **比べる相手を先に確かめてから退避する。**先に控えを取っていた間は、
             # 相手が無くて失敗した回でも控えだけが増え、その控えを渡すとまた控えが
             # できて入れ子になった (= 失敗した操作が跡を残さないのが筋)。
-            reference = Path(args.against) if args.against else last_machine_build(edited)
+            if args.against:
+                reference = Path(args.against)
+            else:
+                reference = baseline(deck, source)[0] if source is not None else last_machine_build(edited)
             if reference is None:
                 print(f"error: nothing to compare {edited.name} against. The toolkit keeps "
                       "one copy of what it last built beside the deck; there is none here.\n"
-                      "       Pass the deck the toolkit built (not a copy of it), or name a "
-                      "reference with --against.", file=sys.stderr)
+                      "       Pass the deck the toolkit built, with an edited version of it as --from, or "
+                      "name a reference with --against.", file=sys.stderr)
                 return 1
-            shelved = keep_safe(edited)
+            # 別の場所の file は控えを取らない (= その folder には何も書かない)
+            shelved = None if source is not None else keep_safe(edited)
             if shelved:
                 print(f"kept a copy at {shelved}")
             from .review import compare_parts, render_parts
@@ -769,13 +798,19 @@ def main(argv: list[str] | None = None) -> int:
         if differ := stale(workspace.root):
             print(f"note: {len(differ)} of the toolkit's files in this project differ from this toolkit's "
                   f"(the deck skill, the Taskfile) — `task refresh` takes them, keeping the ones it replaces")
-        if args.skip_checks:
-            return 0
-        # 焼いた deck を読み直す検査と、manifest を読む検査を、1 つの報告に並べる
-        theme = theme_of(workspace, manifest)
-        findings = run_built(built_deck, manifest, theme, _checks(workspace, manifest, theme))
-        print(report(findings, declared=True, first_number=first_number))
-        return 1 if stopping(findings) else 0
+        code = 0
+        if not args.skip_checks:
+            # 焼いた deck を読み直す検査と、manifest を読む検査を、1 つの報告に並べる
+            theme = theme_of(workspace, manifest)
+            findings = run_built(built_deck, manifest, theme, _checks(workspace, manifest, theme))
+            print(report(findings, declared=True, first_number=first_number))
+            code = 1 if stopping(findings) else 0
+        # 直された写しと、別の名前で保存された版 (= 知らせるだけで、組むのは止めない)
+        from .review.unnoticed import notes
+
+        for line in notes(workspace, manifest):
+            print(line)
+        return code
     except (WorkspaceError, ManifestError, FileExistsError, FileNotFoundError,
             ValueError, IndexError, RuntimeError) as error:
         print(f"error: {error}", file=sys.stderr)

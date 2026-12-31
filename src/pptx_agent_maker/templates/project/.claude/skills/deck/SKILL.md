@@ -112,7 +112,11 @@ description: Build or change a slide deck with the `deck` command. Use when aske
     頁の番号が全部 1 つ大きく出る)。⚠ **エージェントが PowerPoint を画面で起動して書き出さない** (= 人の画面を奪い、
     人が操作しないと進まない)。PowerPoint は行の頭に「)」「、」が来る折り返しを出すので、
     括弧の前と読点の後で折れそうな所は、manifest の `\n` で折る位置を先に決めておく (= `reference.md` の「名前の中の改行」)
-13. **人が PowerPoint で直したら取り込む** ― `task review -- w1.pptx --apply`。**取り込みはエージェントの
+    **人に渡す pptx は `task hand -- w1 --to <folder>` で作る** (= 資料をそのまま送らず、`cp` もしない)。作成者を案件の
+    設定の名前にした写しを `w1-<日付>.pptx` で置き、渡した中身を控える (= `reference.md` の「渡す写し」)
+13. **人が PowerPoint で直したら取り込む** ― `task review -- w1.pptx --apply`。渡した写しを直された時と、別の
+    名前で保存された時は `task review -- w1 --from <その file> --apply` (= `build` の終わりの `note` の行が file の
+    名前を言う)。**取り込みはエージェントの
     仕事で、人に残さない。**文言は宣言か `replace` へ、絵は `assets/` と `pictures` へ、それ以外
     (= 位置・大きさ・書式・新しい場所の文字・足した頁) はその頁を人が直した版からの `import` にする。
     **`compose` で書いた頁**は、直した図形の名前 (= `pam:<印か部品>:<マスの道>:<番号>`) が言うマスの宣言の中へ戻す

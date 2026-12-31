@@ -31,7 +31,7 @@ def _state(deck: Path) -> Path:
     return state_folder(Path(deck).parent)
 
 
-def _key(name: str) -> str:
+def name_key(name: str) -> str:
     """A deck's file name as the ledger keys it: one Unicode form for the typed and the listed name.
 
     The build writes the name from the manifest and a later command reads the name a person typed
@@ -41,11 +41,12 @@ def _key(name: str) -> str:
 
 
 def _read(ledger: Path) -> dict[str, str]:
-    """The ledger's entries, keyed the way `_key` spells them (entries written before stay found)."""
-    return {_key(name): digest for name, digest in json.loads(ledger.read_text()).items()}
+    """The ledger's entries, keyed the way `name_key` spells them (entries written before stay found)."""
+    return {name_key(name): entry for name, entry in json.loads(ledger.read_text()).items()}
 
 
-def _digest(deck: Path) -> str:
+def digest(deck: Path) -> str:
+    """The sha256 of a file's content, which is how every record here names it."""
     return hashlib.sha256(Path(deck).read_bytes()).hexdigest()
 
 
@@ -66,8 +67,8 @@ def remember(deck: Path) -> None:
         # 同じ workspace で本番と試しの build を同時に流した時、次の build が自分の資料を「手で直された」と
         # 読んで止まり、同じ中身の退避が十数本溜まった。読む → 足す → 書くを、隣の lock file の排他の中で行う。
         known = _read(ledger) if ledger.is_file() else {}
-        known[_key(deck.name)] = _digest(deck)
-        _write(ledger, json.dumps(known, indent=2, sort_keys=True))
+        known[name_key(deck.name)] = digest(deck)
+        write_whole(ledger, json.dumps(known, indent=2, sort_keys=True))
 
     shelf = _state(deck) / LAST
     shelf.mkdir(parents=True, exist_ok=True)
@@ -83,16 +84,22 @@ def held(lock_file: Path) -> Iterator[None]:
         yield
 
 
-def _write(ledger: Path, text: str) -> None:
-    """Write the ledger whole or not at all (= a reader never sees half of it)."""
-    handle, written = tempfile.mkstemp(dir=ledger.parent, prefix=".built-", suffix=".json")
+def write_whole(record: Path, text: str) -> None:
+    """Write a record whole or not at all (= a reader never sees half of it)."""
+    handle, written = tempfile.mkstemp(dir=record.parent, prefix=f".{record.stem}-", suffix=".json")
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as file:
             file.write(text)
-        os.replace(written, ledger)
+        os.replace(written, record)
     except BaseException:
         Path(written).unlink(missing_ok=True)
         raise
+
+
+def built(folder: Path) -> dict[str, str]:
+    """What the toolkit last wrote in `folder`: each deck's name (= as `name_key` spells it) and its digest."""
+    ledger = state_folder(folder) / LEDGER
+    return _read(ledger) if ledger.is_file() else {}
 
 
 def last_machine_build(deck: Path) -> Path | None:
@@ -109,4 +116,4 @@ def touched_by_hand(deck: Path) -> bool:
     ledger = _path(deck)
     if not ledger.is_file():
         return True  # something is there that we never wrote
-    return _read(ledger).get(_key(deck.name)) != _digest(deck)
+    return _read(ledger).get(name_key(deck.name)) != digest(deck)

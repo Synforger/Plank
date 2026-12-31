@@ -56,6 +56,9 @@ toolkit built, do not follow this section: the method for finding the cause is i
   a table, page by page, of what will change and what will stay. What the table leaves out is not changed
 - Before handing the deck back, look at every page in the preview and write, against each line of the
   request, the pages it touched. A line with no page is not done. Send this table with the deck
+- Before the file goes to someone else, clear the traces of the deck it was made from: in the package's
+  document properties, set `dc:title` (in `core.xml`) to this deck's title, remove `dc:creator` and
+  `cp:lastModifiedBy`, and remove the old slide titles and company (in `app.xml`)
 
 **Mechanism**
 

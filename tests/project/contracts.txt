@@ -4,6 +4,7 @@
 # Checked by `task lint:test-contracts` (run by `task ci`): every test file under tests/project/ is in a row, and every row
 # names a test file and a guarded path that exist. How to write a row: docs/internals/verification.md.
 
+src/pptx_agent_maker/project   | tests/project/test_hand.py             | `hand` puts a copy of a built deck under a dated name without replacing a file, with the machine's command when it has one, and records what it put; a deck edited by hand is not handed out; the preview is given only an unchanged copy of the deck as it stands.
 src/pptx_agent_maker/project   | tests/project/test_lift.py             | Lifting into the template every later project starts from.
 src/pptx_agent_maker/project   | tests/project/test_move.py             | A page moved by `move` or the preview's editor builds the deck in the new order; when it cannot, the manifest and the deck are left as they were.
 src/pptx_agent_maker/project   | tests/project/test_reorder.py          | Moving a page of a manifest moves its own block of text and changes no other character.
