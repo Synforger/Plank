@@ -419,6 +419,13 @@ def main(argv: list[str] | None = None) -> int:
                           help="the pages that were asked to change, by the numbers printed on them (e.g. 3,5-7): say "
                                "which other pages changed and which of these did not, and end with 0 when there is neither")
 
+    counted = sub.add_parser("tally", help="count how the decks came out: check hits at first and at last, and "
+                                           "the hand edits taken in")
+    counted.add_argument("path", help="the project folder")
+    counted.add_argument("--json", action="store_true", help="print the counts as JSON")
+    counted.add_argument("--names", action="store_true",
+                         help="name each deck by its manifest (left out by default: the output leaves the project)")
+
     args = parser.parse_args(argv)
     try:
         if args.command == "init":
@@ -494,6 +501,12 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         workspace = Workspace.load(args.path)
+        if args.command == "tally":
+            from .project.commands.tally import tally
+
+            print(tally(workspace, as_json=args.json, names=args.names))
+            return 0
+
         if args.command == "show" and args.page:
             from .deck.pages.swap import SwapError, describe
 
@@ -773,6 +786,11 @@ def main(argv: list[str] | None = None) -> int:
         theme = theme_of(workspace, manifest)
         findings = run_built(built_deck, manifest, theme, _checks(workspace, manifest, theme))
         print(report(findings, declared=True, first_number=first_number))
+        if args.out is None:  # 試しに組んだ回は数えない
+            from .review.builds import record_build
+
+            if unwritten := record_build(workspace, manifest, findings):
+                print(unwritten, file=sys.stderr)
         return 1 if stopping(findings) else 0
     except (WorkspaceError, ManifestError, FileExistsError, FileNotFoundError,
             ValueError, IndexError, RuntimeError) as error:
