@@ -63,6 +63,8 @@ body {
   white-space: nowrap;
 }
 .btn:hover { background: var(--chrome-hi); }
+.btn:disabled { opacity: .4; cursor: default; background: none; }
+.saveNote { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .btn.on { background: #34506b; border-color: #4d7ba6; color: #fff; }
 .btn.icon { width: 34px; padding: 0; font-size: 16px; }
 #stripBtn { display: flex; align-items: center; justify-content: center; }  /* 頁一覧を畳む・出す (細い画面では引き出し) */
@@ -612,6 +614,7 @@ body {
   #bar { flex-wrap: wrap; row-gap: 8px; padding: 8px 10px; }
   .spacer { display: none; }
   .pickerBtn { max-width: 40vw; }
+  .saveNoteRest { display: none; }  /* the whole sentence takes a row of its own here */
   .pickerBtn .deckMark { display: none; }  /* a mark with its word wraps the bar: the grey dot and the button's title say it */
 
   /* 横幅が乏しいところで 16:9 を 2 枚並べると小さすぎるので、上下に積む */

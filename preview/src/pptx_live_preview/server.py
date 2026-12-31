@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import time
@@ -18,11 +19,12 @@ from pathlib import Path
 from . import opener
 from .allowed_hosts import load_allowed_hosts
 from .editor import Editor
+from .handed import HandedCopies
 from .page_moves import PageMoves
 from .reason_text import without_paths
 from .request_guard import refusal
 from .series import series_of
-from .state import DeckSet, Nothing, Opened
+from .state import DeckSet, DeckState, Nothing, Opened
 
 ASSETS = Path(__file__).parent / "assets"
 
@@ -52,12 +54,16 @@ BODY_MAX_BYTES = 16 * 1024
 NOT_LISTED = ("the project this page names is not listed now — check the name in the address, "
               "or choose again on the preview's own page")
 
+# The copy handed over is sent in pieces, so a deck of any size is not held in memory.
+SEND_PIECE_BYTES = 256 * 1024
+PPTX_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+
 _CONTENT_TYPES = {
     ".css": "text/css; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
 }
 ASSET_PATHS = ("/app.css", "/app.js", "/window_view.js", "/window_moves.js", "/series_follow.js", "/deck_label.js",
-               "/picker_rows.js", "/page_move.js", "/open_deck.js")
+               "/picker_rows.js", "/page_move.js", "/open_deck.js", "/save_deck.js")
 # The page's files, in the order they are folded into it.
 _PAGE_ASSETS = (
     ('<link rel="stylesheet" href="./app.css">', "app.css", "<style>\n%s\n</style>"),
@@ -68,6 +74,7 @@ _PAGE_ASSETS = (
     ('<script src="./picker_rows.js"></script>', "picker_rows.js", "<script>\n%s\n</script>"),
     ('<script src="./page_move.js"></script>', "page_move.js", "<script>\n%s\n</script>"),
     ('<script src="./open_deck.js"></script>', "open_deck.js", "<script>\n%s\n</script>"),
+    ('<script src="./save_deck.js"></script>', "save_deck.js", "<script>\n%s\n</script>"),
     ('<script src="./app.js"></script>', "app.js", "<script>\n%s\n</script>"),
 )
 
@@ -136,8 +143,16 @@ def moved_line(body: bytes, who: str) -> str | None:
             f"frame={_spelled(said.get('frame'))} by={who}")
 
 
+def attachment(name: str) -> str:
+    """The `Content-Disposition` that saves a file under `name`: in ASCII for any reader, and whole in `filename*`."""
+    plain = "".join(letter if " " <= letter <= "~" and letter not in '"\\' else "_" for letter in name)
+    whole = urllib.parse.quote(name, safe="", errors="replace")
+    return f"attachment; filename=\"{plain}\"; filename*=UTF-8''{whole}"
+
+
 def make_handler(deckset: DeckSet, editor: Editor | None = None):
     moves = None if editor is None else PageMoves(editor)
+    copies = HandedCopies(editor)
     # 最後に開いた物の覚え (= 束ねて見る時は切り替え盤が持ち、1 案件の時はここで持つ)
     opened = getattr(deckset, "opened", None) or Opened()
     board = deckset if hasattr(deckset, "projects") else None
@@ -337,9 +352,35 @@ def make_handler(deckset: DeckSet, editor: Editor | None = None):
             if len(parts) == 1:
                 # Asked before the pages are read: a move that is over by now has had its deck drawn.
                 is_moving = moves is not None and moves.is_running(deck)
-                self._json({**deck.detail(), "moving": is_moving})
+                self._json({**deck.detail(), "moving": is_moving, "handed": copies.is_handed(deck)})
+                return
+            if parts[1:] == ["handed"]:
+                self._handed(deck)
                 return
             self._not_found()
+
+        def _handed(self, deck: DeckState) -> None:
+            """Send the copy placed for handing over, as it is. The page gives a deck's name; the file is the editor's."""
+            copy = copies.copy_of(deck)
+            try:
+                source = None if copy is None else copy.open("rb")
+            except OSError:
+                traceback.print_exc()
+                source = None
+            if source is None:
+                self._not_found()
+                return
+            with source:
+                left = os.fstat(source.fileno()).st_size
+                self.send_response(200)
+                self.send_header("Content-Type", PPTX_TYPE)
+                self.send_header("Content-Disposition", attachment(copy.name))
+                self.send_header("Content-Length", str(left))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                while left > 0 and (piece := source.read(min(SEND_PIECE_BYTES, left))):
+                    self.wfile.write(piece)
+                    left -= len(piece)
 
         def _meta(self, deck_name: str):
             """What the page shows around the decks. `editable` speaks of the deck the request names."""

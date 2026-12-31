@@ -802,6 +802,7 @@ async function selectDeck(name, reason) {
   finishEdit(left);  // what was moved in the deck being left is sent, not dropped
   location.hash = encodeURIComponent(name);
   view.setDeck(S.project, name);
+  renderSave();  // before the new deck is read: the button must not stay as the deck being left had it
   // 最後に開いた物を server に覚えさせる (= 新しく開いた窓の始まりになる。開いている窓は読み直さない)
   fetch(at('api/opened/' + encodeURIComponent(name)), CHANGE).catch(() => {});
   renderPicker();
@@ -817,7 +818,7 @@ async function loadDetail(opts) {
     S.page = 0;
     $('pageTotal').textContent = '/ 0';
     $('pageInput').value = '';
-    renderStage(); renderStrip(); renderNotes();
+    renderStage(); renderStrip(); renderNotes(); renderSave();
     return;
   }
   let detail = null;
@@ -830,6 +831,7 @@ async function loadDetail(opts) {
   if (!detail) detail = S.details[S.active] || null;
   const wasShown = Boolean(S.details[S.active]);
   S.details[S.active] = detail;
+  renderSave();
   $('pageTotal').textContent = '/ ' + (detail ? detail.pages.length : 0);
   if (!detail) {
     // ⚠ A deck the server does not give now is still the window's: the page it was at is kept, not set to the first
@@ -1006,6 +1008,7 @@ for (const btn of document.querySelectorAll('.overlayClose')) {
   btn.onclick = (e) => { e.stopPropagation(); closeOverlay(); };
 }
 $('openBtn').onclick = openDeck;
+$('saveBtn').onclick = saveDeck;
 $('notesBtn').onclick = () => toggleNotes();
 $('compareBtn').onclick = () => openOverlay('compare');
 $('cmpLeftPick').onchange = (e) => { S.cmpLeft = e.target.value; renderCompare(); };
@@ -1159,6 +1162,7 @@ async function loadProjects() {
     const before = looking();
     const left = S.active;
     S.active = null;
+    renderSave();
     S.moveError = '';
     finishEdit(left);  // before the project changes: the moves are sent to the one the deck is in
     S.project = select.value;

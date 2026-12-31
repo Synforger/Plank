@@ -66,6 +66,10 @@ The page is built for reading a deck end to end, not just for watching it reload
   on screen there. Pressed from a phone or another computer, it still opens on the Mac the preview runs on. The first
   press makes macOS ask, on that Mac, to let the preview control PowerPoint (System Settings > Privacy & Security >
   Automation)
+- **Save the handed-over copy**: when the preview was started by a tool that hands decks over, the `save` button at
+  the top downloads the copy of the deck on screen that was placed for handing over, under its own name and
+  unchanged. A deck as it is now with no such copy has the button off, with `not placed for handing over yet`: a
+  deck that was only built is never offered. A window held to one project (`?only=`) has no button
 - **Zoom** (`f`) fills the screen with one page, the way it will be presented
 - **Compare** (`c`) puts two decks side by side, each with its own page track underneath, so decks
   grown from one skeleton can be lined up against each other page by page
