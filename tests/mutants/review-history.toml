@@ -5,8 +5,8 @@ tests = ["tests/review/test_apply.py"]
 [[mutant]]
 name = "the record is not written"
 file = "src/pptx_agent_maker/review/take/apply.py"
-old = "    result.recorded_at = record(edited, [{**common, **row} for row in result.rows])"
-new = "    result.recorded_at = record(edited, [])"
+old = "    result.recorded_at = record(deck, [{**common, **row} for row in result.rows])"
+new = "    result.recorded_at = record(deck, [])"
 
 [[mutant]]
 name = "the version before the edit is not kept"

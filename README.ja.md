@@ -149,8 +149,14 @@ python3 -m pptx_agent_maker preview <親のフォルダ>      # その下の案�
 python3 -m pptx_agent_maker preview                    # ~/.config/pptx-agent-maker/preview.toml の一覧から選ぶ
 #   …/?only=<表示名> で開くとその案件だけになり、欄が出ない (= 発表用。ほかの画面の選択に動かない)
 python3 -m pptx_agent_maker review <案件のフォルダ> w1 --apply  # PowerPoint の直しを取り込む
+python3 -m pptx_agent_maker review <案件のフォルダ> w1 --from 写し.pptx --apply  # 渡した写し・別の名前の版から取り込む
+python3 -m pptx_agent_maker hand <案件のフォルダ> w1 --to <folder>  # 人に渡す日付つきの写しを置き、控える
 python3 -m pptx_agent_maker compare 前.pptx 後.pptx            # 頁ごとに違う画素を数える (= 違う頁が在れば終了コード 1)
 ```
+
+`hand` は自分で写しを置く。置くのを別の命令に任せる時は、`preview.toml` と同じ folder
+(= `~/.config/pptx-agent-maker/`。`$AGENT_PLATFORM_ROOT` が在れば `$AGENT_PLATFORM_ROOT/config/pptx-agent-maker/`) の
+`hand.toml` に `place = "~/bin/put-file"` と書く。`<命令> <写し> <folder>` の形で呼び、終了コードが 0 でなければ渡さずに止まる。
 
 ⚠ **repo の中を指す `workspace.toml` は拒む**。素材が無ければ、path を返さずそこで止まる。
 
