@@ -25,6 +25,7 @@ from tempfile import TemporaryDirectory
 
 from . import notes as notes_mod
 from . import outline as outline_mod
+from .beside import beside_stamp
 from .cache import DeckCache, cache_root, deck_key, digest, private_cache_root
 from .converter import to_pdf
 from .pages import page_keys, plan_reuse, stub_deck
@@ -400,6 +401,8 @@ class DeckSet:
         self.cond = threading.Condition(self.lock)
         self.decks: dict[str, DeckState] = {}
         self.version = 0
+        #: What stood beside the decks of each folder when last looked at
+        self._beside: dict[Path, tuple] = {}
         #: Set when the set is closed; `watch` ends when it sees it
         self.closed = threading.Event()
         # 0.5 秒ごとの巡回のたびに pool を作って捨てないよう、1 個を使い回す
@@ -439,6 +442,7 @@ class DeckSet:
                     self.decks[pptx.stem] = DeckState(pptx, self.dpi)
                     self._bump_locked()
             decks = list(self.decks.values())
+        self._look_beside({pptx.parent for pptx in found})
         # 各デッキの soffice 変換は重い (数十秒/本) 上に無関係な I/O 待ちなので、
         # デッキ間は並列 (GIL は subprocess 待ちでは問題にならない)。ただし同時本数は
         # 抑える (= 1 本あたり CPU 1 コアと数百 MB、無制限だとフォルダが育つと詰まる)。
@@ -447,6 +451,14 @@ class DeckSet:
         except (RuntimeError, CancelledError):  # `close` shut the pool down under this round: that is its end
             if not self.closed.is_set():
                 raise
+
+    def _look_beside(self, folders: set[Path]) -> None:
+        """Tell the open pages when a record beside the decks was written (= a copy handed over changes no deck)."""
+        seen = {folder: beside_stamp(folder) for folder in folders}
+        with self.lock:
+            if any(folder in self._beside and self._beside[folder] != stamp for folder, stamp in seen.items()):
+                self._bump_locked()
+            self._beside = seen
 
     def redraw(self, deck: DeckState) -> None:
         """Draw one deck as its file is now, and return once that is done, whoever does the drawing."""
