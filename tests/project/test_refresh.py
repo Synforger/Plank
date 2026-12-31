@@ -27,10 +27,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "genera
 import owned_history as table_writer  # noqa: E402  (the script `task owned-history` runs)
 from pptx_agent_maker.__main__ import main  # noqa: E402
 from pptx_agent_maker.project import create  # noqa: E402
+from pptx_agent_maker.project.commands import refresh as refresh_module  # noqa: E402
 from pptx_agent_maker.project.commands.owned_history import known_versions  # noqa: E402
 from pptx_agent_maker.project.commands.owned_record import RECORD, fingerprint, owned_files  # noqa: E402
 from pptx_agent_maker.project.commands.scaffold import TEMPLATE  # noqa: E402
-from pptx_agent_maker.project.files.state_folder import STATE  # noqa: E402
+from pptx_agent_maker.project.files.state_folder import PREVIOUS_STATE, STATE  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 PROJECT_TASKFILE = "Taskfile.project.yml"
@@ -60,12 +61,22 @@ class Refreshing(unittest.TestCase):
                 and p.relative_to(self.root).as_posix() not in owned
                 and not p.relative_to(self.root).as_posix().startswith((".claude/", f"{STATE}/"))}
 
-    def _written_by_an_older_toolkit(self, relative: str, text: str) -> None:
-        """Put `text` there as an older toolkit's own version: the record says the toolkit wrote it."""
+    def _written_by_another_toolkit(self, relative: str, text: str) -> None:
+        """Put `text` there as another toolkit's own version: the record says the toolkit wrote it."""
         (self.root / relative).write_text(text, encoding="utf-8")
         record = json.loads((self.root / RECORD).read_text(encoding="utf-8"))
         record[relative] = hashlib.sha256(text.encode("utf-8")).hexdigest()
         (self.root / RECORD).write_text(json.dumps(record), encoding="utf-8")
+
+    def _handed_out_before(self, relative: str, text: str) -> None:
+        """Put `text` there as an older version this toolkit handed out: recorded, and listed in its table."""
+        self._written_by_another_toolkit(relative, text)
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        listed = refresh_module.known_versions
+        patch = mock.patch.object(refresh_module, "known_versions",
+                                  lambda path: listed(path) | ({digest} if path == relative else set()))
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def _edited_by_hand(self) -> str:
         """The Taskfile with a line a project added after its build; return the text."""
@@ -75,7 +86,7 @@ class Refreshing(unittest.TestCase):
         return text
 
     def test_a_project_made_by_an_older_toolkit_gets_the_new_tasks_and_skill(self) -> None:
-        self._written_by_an_older_toolkit("Taskfile.yml", "version: '3'\ntasks: {}\n")  # 古いツールの口
+        self._written_by_another_toolkit("Taskfile.yml", "version: '3'\ntasks: {}\n")  # 古いツールの口
         (self.root / ".claude/skills/deck/reference.md").unlink()
         before = self._project_files()
         said = self._run()
@@ -85,7 +96,7 @@ class Refreshing(unittest.TestCase):
         self.assertEqual(self._project_files(), before, "a file of the project was touched")
 
     def test_what_it_replaced_is_kept(self) -> None:
-        self._written_by_an_older_toolkit("Taskfile.yml", "# an older Taskfile")
+        self._written_by_another_toolkit("Taskfile.yml", "# an older Taskfile")
         self._run()
         kept = list((self.root / STATE / "replaced").rglob("Taskfile.yml"))
         self.assertEqual([p.read_text(encoding="utf-8") for p in kept], ["# an older Taskfile"])
@@ -104,7 +115,7 @@ class Refreshing(unittest.TestCase):
     def test_a_file_edited_by_hand_is_not_replaced_and_the_lines_it_would_lose_are_told(self) -> None:
         """⚠ 案件が build の後に足した検査の行が、`refresh` で黙って消えた。"""
         edited = self._edited_by_hand()
-        self._written_by_an_older_toolkit("_README.md", "# an older README")  # 手は入っていない、古いだけ
+        self._written_by_another_toolkit("_README.md", "# an older README")  # 手は入っていない、古いだけ
         said = self._run(code=1)
         self.assertEqual((self.root / "Taskfile.yml").read_text(encoding="utf-8"), edited)
         self.assertIn(HAND_ADDED, said)
@@ -171,7 +182,7 @@ class Refreshing(unittest.TestCase):
     def test_the_project_own_taskfile_is_not_touched_and_is_put_down_when_missing(self) -> None:
         own = self.root / PROJECT_TASKFILE
         own.write_text("version: '3'\ntasks:\n  after-build:\n    cmds:\n      - echo mine\n", encoding="utf-8")
-        self._written_by_an_older_toolkit("Taskfile.yml", "version: '3'\n")
+        self._written_by_another_toolkit("Taskfile.yml", "version: '3'\n")
         before = own.read_bytes()
         self._run()
         self.assertEqual(own.read_bytes(), before)
@@ -181,19 +192,90 @@ class Refreshing(unittest.TestCase):
         self.assertEqual(own.read_bytes(), (TEMPLATE / PROJECT_TASKFILE).read_bytes())
         self.assertIn(f"added {PROJECT_TASKFILE}", said)
 
-    def _build(self) -> str:
+    def _build(self, *extra: str) -> str:
+        """Build the example deck; the build itself has to succeed."""
         out = io.StringIO()
         with redirect_stdout(out):
-            main(["build", str(self.root), "example"])
+            self.assertEqual(main(["build", str(self.root), "example", *extra]), 0, out.getvalue())
         return out.getvalue()
 
-    def test_a_build_says_when_the_project_holds_an_older_skill(self) -> None:
-        """⚠ 案件の手順書が古いまま組まれた。build も check も何も言わず、版の文字も同じだった。"""
-        self.assertNotIn("task refresh", self._build())
-        self._written_by_an_older_toolkit(".claude/skills/deck/craft.md", "# an older craft")
-        self.assertIn("note: 1 of the toolkit's files in this project differ", self._build())
-        self._run()
-        self.assertNotIn("task refresh", self._build())
+    def _craft(self) -> bytes:
+        return (self.root / ".claude/skills/deck/craft.md").read_bytes()
+
+    def test_a_build_brings_an_older_skill_up_to_date_before_it_builds(self) -> None:
+        """⚠ 案件の手順書が古いまま組まれた。言うだけの 1 行は読み飛ばされ、古い手順で次の頁を組んだ。"""
+        self.assertNotIn("note:", self._build())
+        self._handed_out_before(".claude/skills/deck/craft.md", "# an older craft")
+        said = self._build()
+        self.assertEqual(self._craft(), (TEMPLATE / ".claude/skills/deck/craft.md").read_bytes())
+        self.assertLess(said.index("note: updated 1 of the toolkit's files"), said.index("built "))
+        kept = list((self.root / STATE / "replaced").rglob("craft.md"))
+        self.assertEqual([p.read_text(encoding="utf-8") for p in kept], ["# an older craft"])
+        self.assertIn(f"kept at {kept[0].parents[3].relative_to(self.root).as_posix()}/", said)
+        self.assertIn("the deck skill changed (craft.md): read this version", said)
+        self.assertNotIn("note:", self._build(), "the next build has nothing to say")
+
+    def test_a_build_that_updates_no_skill_file_does_not_ask_to_read_it_again(self) -> None:
+        self._handed_out_before("Taskfile.yml", "# an older Taskfile")
+        said = self._build()
+        self.assertIn("note: updated 1 of the toolkit's files", said)
+        self.assertNotIn("skill changed", said)
+
+    def test_a_trial_build_only_says_that_the_project_holds_an_older_skill(self) -> None:
+        self._handed_out_before(".claude/skills/deck/craft.md", "# an older craft")
+        said = self._build("--out", str(Path(self.tmp.name) / "try.pptx"))
+        self.assertIn("note: 1 of the toolkit's files in this project differ", said)
+        self.assertEqual(self._craft(), b"# an older craft")
+
+    def test_a_build_replaces_nothing_when_a_file_was_edited_and_names_it(self) -> None:
+        edited = self._edited_by_hand()
+        self._handed_out_before(".claude/skills/deck/craft.md", "# an older craft")
+        said = self._build()
+        self.assertIn("edited here: Taskfile.yml — `task refresh`", said)
+        self.assertIn("built ", said)
+        self.assertEqual((self.root / "Taskfile.yml").read_text(encoding="utf-8"), edited)
+        self.assertEqual(self._craft(), b"# an older craft")
+
+    def test_a_build_of_a_project_with_only_the_previous_state_folder_only_says_what_differs(self) -> None:
+        (self.root / STATE).rename(self.root / PREVIOUS_STATE)
+        (self.root / ".claude/skills/deck/craft.md").write_text("# an older craft", encoding="utf-8")
+        said = self._build()
+        self.assertIn("note: 2 of the toolkit's files in this project differ", said)
+        self.assertEqual(self._craft(), b"# an older craft")
+        self.assertFalse((self.root / STATE).exists())
+
+    def test_a_build_goes_on_when_the_project_holds_both_state_folders(self) -> None:
+        (self.root / PREVIOUS_STATE).mkdir()
+        self._handed_out_before(".claude/skills/deck/craft.md", "# an older craft")
+        said = self._build()
+        self.assertIn(f"this project holds both {PREVIOUS_STATE}/ and {STATE}/", said)
+        self.assertIn("built ", said)
+        self.assertEqual(self._craft(), b"# an older craft")
+
+    def test_a_build_goes_on_when_the_replacement_fails(self) -> None:
+        self._handed_out_before(".claude/skills/deck/craft.md", "# an older craft")
+        with mock.patch.object(refresh_module, "refresh", side_effect=PermissionError("read-only folder")):
+            said = self._build()
+        self.assertIn("could not be brought up to date (read-only folder); the build goes on", said)
+        self.assertIn("built ", said)
+
+    def test_a_build_replaces_nothing_when_a_file_is_in_a_version_this_toolkit_does_not_know(self) -> None:
+        """⚠ 新しい版が書いた手順書を、古い版の build が黙って戻した (= 控えの指紋は合うので「書いたまま」)。"""
+        self._written_by_another_toolkit(".claude/skills/deck/craft.md", "# a newer craft")
+        self._handed_out_before("Taskfile.yml", "# an older Taskfile")
+        said = self._build()
+        self.assertIn("does not know the version of .claude/skills/deck/craft.md (a newer toolkit", said)
+        self.assertIn("built ", said)
+        self.assertEqual(self._craft(), b"# a newer craft")
+        self.assertEqual((self.root / "Taskfile.yml").read_bytes(), b"# an older Taskfile")
+        self.assertFalse((self.root / STATE / "replaced").exists())
+
+    def test_a_build_names_the_edited_file_beside_one_in_an_unknown_version(self) -> None:
+        self._edited_by_hand()
+        self._written_by_another_toolkit(".claude/skills/deck/craft.md", "# a newer craft")
+        said = self._build()
+        self.assertIn("edited here: Taskfile.yml — `task refresh`", said)
+        self.assertNotIn("does not know", said)
 
 
 @unittest.skipUnless(shutil.which("task"), "needs the task runner")

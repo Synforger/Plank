@@ -20,8 +20,15 @@ description: Build or change a slide deck with the `deck` command. Use when aske
 指摘を受けた直後ほど飛ばす。頁 1 枚を直すだけの頼みでも、1 (= 材料)・2 (= 同じ資料の頁を見本に)・5 (= 頼みの行の表)・
 8 (= 全頁を見る)・10 (= 辻褄)・11 (= 頼みの行ごとの触れた頁) は踏む。
 
-0. **ツールを更新したら `task refresh`** ― この folder の task の口と手順書 (= このファイル) は `init` の
-   時点の物。新しい口は配り直すまで届かない (= 案件の file には触らない)
+0. **手順書と task の口は、組む時に道具の版になる** ― manifest から組む `task build` は、組む前に、手の入っていない
+   道具の file (= この手順書・`Taskfile.yml`・`_README.md`) を新しくし、前の版を `.deck/replaced/<時刻>/` に控える
+   (= 案件の file には触らない。`--out` の試しと、古い名前の状態の folder しか無い案件は、違うと言うだけ)。
+   - **`the deck skill changed` の行が出たら、この手順書を読み直してから続ける**
+   - 手を入れた道具の file が 1 つでも在ると、何も替えずに file の名前を言う。`task refresh` で消える行を見て、
+     案件の物は `Taskfile.project.yml` へ移す
+   - `this toolkit does not know the version of` の行が出たら、案件の手順書はこの道具より新しいかもしれない。道具を
+     新しくして組み直す。この道具の版に戻してよいと分かった時だけ `task refresh`
+   - 道具を更新した直後は、手を付ける前に `task refresh` を打つと、始めから新しい手順で考えられる
 1. **材料を最後まで読む** ― 計画書・報告書・引き継ぎの資料・前の回の資料と manifest (= 頁ごとの `why` に、
    前に決めた方針が在る)・案件の説明のページ・前の会話で決めた事。途中で止めて組み始めない
    (= 全体を掴まずに組んだ頁は、章の筋から外れ、前に決めた事を落とす)。`task show` が案件の置き場を出す。

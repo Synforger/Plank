@@ -103,8 +103,11 @@ cd <project-dir> && task build -- example
 
 Installed without `--editable`, the machine runs the copy made at install time, and a pull of the
 checkout changes nothing until the toolkit is installed again. A project keeps the copies of the
-toolkit's tasks and deck skill `init` made; `build` says when they differ from the toolkit's, and
-`task refresh` takes the new ones.
+toolkit's tasks and deck skill `init` made. A build from a manifest brings them up to date before it
+builds, keeps the ones it replaces, and prints where they are. It replaces none when one was edited in
+the project or is in a version this toolkit does not know: it says why, and builds all the same. A trial
+build (`--out`), and a project whose state folder still has its previous name, are only told that the
+copies differ. `task refresh` takes the new ones by hand.
 
 ## The look belongs to the project, the layout to the toolkit
 
