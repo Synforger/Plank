@@ -152,3 +152,27 @@ name = "a changed copy beside the deck is told twice"
 file = "src/pptx_agent_maker/review/unnoticed.py"
 old = "not_edits = {one.copy.resolve() for one in copies}"
 new = "not_edits = set()"
+
+[[mutant]]
+name = "marking by hand does not mark"
+file = "src/pptx_agent_maker/review/take/apply.py"
+old = "mark_taken(deck.parent, found)"
+new = "pass"
+
+[[mutant]]
+name = "marking goes with apply"
+file = "src/pptx_agent_maker/__main__.py"
+old = "if args.source is None or args.apply:"
+new = "if args.source is None:"
+
+[[mutant]]
+name = "marking does not ask for a file"
+file = "src/pptx_agent_maker/__main__.py"
+old = "if args.source is None or args.apply:"
+new = "if args.apply:"
+
+[[mutant]]
+name = "the deck itself is marked"
+file = "src/pptx_agent_maker/review/take/apply.py"
+old = "if source.resolve() == deck.resolve():"
+new = "if False:"

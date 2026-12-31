@@ -20,7 +20,8 @@
 
 **別の場所の file (= `--from`。渡した写しや、別の名前で保存した版)** からも取り込める。比べる元は
 `baseline.py` が決め、直す前と後の版と記録は資料の側に置き、file の在る folder には何も書かない。取り込んだ
-中身は `handed.json` に印を残す (= 知らせと取り込みが 2 度目を言わない)。
+中身は `handed.json` に印を残す (= 知らせと取り込みが 2 度目を言わない)。直しを手で manifest に書き写した時は、
+`--taken` が印だけを残す (= manifest も資料も書き換えない)。
 
 ⚠ **書く前に焼き直して、手直し版と全頁の文言と絵が一致することを確かめる。**1 か所でも
 違えば 1 file も書かずに止める (= 取り込んだつもりで直しが消える、を作らない)。
@@ -30,6 +31,7 @@ from __future__ import annotations
 
 import difflib
 import os
+import shlex
 import shutil
 import tempfile
 import tomllib
@@ -54,7 +56,7 @@ from .drawn import CHART_NS, DrawnShape, chart_part, plain, read_shapes
 from .fold import keep_copy, keep_safe
 from .placed import place_edit, set_once
 from ..diff.compare import page_changes
-from ..handed import mark_taken, taken
+from ..handed import HandedCopy, mark_taken, taken
 from ..history import record
 from ..ledger import built, digest, last_machine_build, remember, touched_by_hand
 
@@ -106,7 +108,7 @@ def apply(workspace, deck_name: str, source: Path | None = None) -> Applied:
     `source` is an edited version kept under another name or in another folder; the deck itself and that folder
     are then left as they are.
     """
-    deck = workspace.out(deck_name if deck_name.endswith(".pptx") else f"{deck_name}.pptx")
+    deck = _deck_of(workspace, deck_name)
     if source is not None and source.resolve() == deck.resolve():
         source = None
     if source is None:
@@ -189,8 +191,31 @@ def apply(workspace, deck_name: str, source: Path | None = None) -> Applied:
     return result
 
 
-def _edited_from(deck: Path, source: Path) -> Path:
-    """The version of `deck` to read the edits of `source` against, when they can still be taken in."""
+def mark_as_taken(workspace, deck_name: str, source: Path) -> None:
+    """Mark what `source` holds now as taken in, after its edits were written into the manifest by hand.
+
+    Neither the manifest nor the deck is changed. A later edit of the file gives it other content, which is told
+    of again.
+    """
+    deck = _deck_of(workspace, deck_name)
+    if source.resolve() == deck.resolve():
+        raise ApplyError(f"{deck.name} is the deck itself, and a build stops on it while it holds a hand edit — "
+                         "take it in with --apply, or delete it and build again")
+    found, reference, _copy = _new_edit(deck, source)
+    if reference is None:
+        raise ApplyError(f"there is no copy of what the toolkit last built as {deck.name}")
+    mark_taken(deck.parent, found)
+
+
+def _deck_of(workspace, deck_name: str) -> Path:
+    return workspace.out(deck_name if deck_name.endswith(".pptx") else f"{deck_name}.pptx")
+
+
+def _new_edit(deck: Path, source: Path) -> tuple[str, Path | None, HandedCopy | None]:
+    """The digest of `source`, the version of `deck` it was edited from, and its record as a handed copy.
+
+    Raises when the file holds no edit that is still to be taken in.
+    """
     if not source.is_file():
         raise ApplyError(f"no file at {source}")
     found = digest(source)
@@ -199,14 +224,21 @@ def _edited_from(deck: Path, source: Path) -> Path:
     reference, copy = baseline(deck, source)
     if found in set(built(deck.parent).values()) | ({copy.sha256} if copy else set()):
         raise ApplyError(f"{source.name} is as the toolkit made it — nothing to take in")
+    return found, reference, copy
+
+
+def _edited_from(deck: Path, source: Path) -> Path | None:
+    """The version of `deck` to read the edits of `source` against, when they can still be taken in."""
+    _found, reference, copy = _new_edit(deck, source)
     current = last_machine_build(deck)
     # ⚠ **渡した後に組み直した資料へ、古い写しの直しを写すと、直した頁で新しい中身が黙って戻る。**
     if (copy is not None and current is not None and copy.deck_sha256 != digest(current)
             and (reference == current or not _same_pages(reference, current))):
+        again = f"task review -- {shlex.quote(deck.stem)} --from {shlex.quote(str(source))}"
         raise ApplyError(
             f"{deck.name} has been built again since {source.name} was handed out, so its edits cannot be taken "
-            f"in without undoing what changed; nothing was written. See the edits with `task review -- {deck.stem} "
-            "--from <the file>` and write them into the manifest")
+            f"in without undoing what changed; nothing was written. See the edits with `{again}`, write them into "
+            f"the manifest, then mark the file with `{again} --taken`")
     return reference
 
 

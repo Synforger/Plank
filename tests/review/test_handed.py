@@ -119,6 +119,54 @@ class ReadingAnEditFromElsewhere(ABuiltProject):
         self.assertIn('title = "直した題"', self._manifest())
         self.assertNotIn("--from", self.build())
 
+    def _mark(self, source: Path, *more: str) -> tuple[int, str]:
+        return run("review", str(self.root), "example", "--from", str(source), "--taken", *more)
+
+    def test_an_edit_written_in_by_hand_is_marked_and_told_again_only_when_edited_again(self) -> None:
+        copy = self._edited_copy()
+        final = self.root / "example-final.pptx"
+        reword(self.deck, final, self.TITLE, "別名で直した題")
+        manifest, deck = self._manifest(), self.deck.read_bytes()
+        for source in (copy, final):
+            code, said = self._mark(source)
+            self.assertEqual(code, 0, said)
+            self.assertIn(f"marked {source.name} as taken in", said)
+        self.assertEqual((self._manifest(), self.deck.read_bytes()), (manifest, deck))
+        self.assertEqual([p.name for p in self.outside.iterdir()], [copy.name])
+        self.assertNotIn("--from", self.build())
+        reword(copy, copy, "直した題", "もう一度直した題")
+        reword(final, final, "別名で直した題", "もう一度直した題")
+        told = self.build()
+        self.assertIn(f"{copy} was changed", told)
+        self.assertIn("note: example-final.pptx", told)
+
+    def test_marking_needs_a_file_and_does_not_go_with_apply(self) -> None:
+        copy = self._edited_copy()
+        manifest = self._manifest()
+        for code, said in (self._mark(copy, "--apply"), run("review", str(self.root), "example", "--taken")):
+            self.assertEqual(code, 1, said)
+            self.assertIn("with --from and without --apply", said)
+        self.assertEqual(self._manifest(), manifest)
+        self.assertIn("was changed", self.build())
+
+    def test_only_an_edit_that_is_still_to_be_taken_in_is_marked(self) -> None:
+        copy = self.hand()
+        code, said = self._mark(copy)
+        self.assertEqual(code, 1, said)
+        self.assertIn("nothing to take in", said)
+        reword(copy, copy, self.TITLE, "直した題")
+        self.assertEqual(self._mark(copy)[0], 0)
+        code, said = self._mark(copy)
+        self.assertEqual(code, 1, said)
+        self.assertIn("already been taken in", said)
+
+    def test_the_deck_itself_is_not_marked(self) -> None:
+        """⚠ A mark would not let the next build pass: it stops on the deck while it holds a hand edit."""
+        reword(self.deck, self.deck, self.TITLE, "手で直した題")
+        code, said = self._mark(self.deck)
+        self.assertEqual(code, 1, said)
+        self.assertIn("the deck itself", said)
+
     def test_an_unchanged_copy_has_nothing_to_take_in(self) -> None:
         code, said = self._apply(self.hand())
         self.assertEqual(code, 1)
@@ -133,6 +181,7 @@ class ReadingAnEditFromElsewhere(ABuiltProject):
         code, said = self._apply(copy)
         self.assertEqual(code, 1, said)
         self.assertIn("built again", said)
+        self.assertIn("--taken", said)
         self.assertEqual(self._manifest(), before)
         code, said = run("review", str(self.root), "example", "--from", str(copy))
         self.assertEqual(code, 0, said)

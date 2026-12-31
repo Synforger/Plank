@@ -2328,9 +2328,11 @@ place = "~/bin/put-file"
 ```bash
 task review -- w1 --from <pptx>            # 直した所を出す
 task review -- w1 --from <pptx> --apply    # manifest に取り込む
+task review -- w1 --from <pptx> --taken    # 直しを手で manifest に書き写した後に、取り込み済みと印す (= 何も書き換えない)
 ```
 
 比べる元は、渡した写し (= 置いた場所か、同じ名前) なら渡した中身の控え、ほかは最後に焼いた版。file の在る folder には
 何も書かない。取り込んでも資料そのものは直す前のままなので、`task build` で組み直す。渡した後に組み直した資料へは、
 古い写しの直しを取り込まない (= 直した頁で新しい中身が戻る)。その時は `--apply` を外して直しを読み、manifest に書く。
+書き写した後は `task review -- w1 --from <pptx> --taken` を打つ (= `build` が言わなくなる。file がもう一度直されたら、また言う)。
 ⚠ 別の名前の版がいつの焼きから作られたかは分からない。組み直す前に保存された版は、`--apply` の前に直しの一覧を読む。

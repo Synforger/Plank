@@ -414,6 +414,9 @@ def main(argv: list[str] | None = None) -> int:
     reviewed.add_argument("--from", dest="source", default=None, metavar="PPTX",
                           help="an edited version kept under another name or elsewhere (= a handed copy, a "
                                "\"save as\"): read its edits, and leave its folder as it is")
+    reviewed.add_argument("--taken", action="store_true",
+                          help="with --from, after writing its edits into the manifest by hand: only mark the file "
+                               "as taken in, so a build stops telling of it")
 
     handing = sub.add_parser("hand", help="put a copy of a built deck in a folder, to give to someone")
     handing.add_argument("path", help="the project folder")
@@ -703,6 +706,18 @@ def main(argv: list[str] | None = None) -> int:
 
         from ._common.slide import first_slide_number
         from .checks import report, run_all, run_built, stopping
+
+        if args.command == "review" and args.taken:
+            from .review.take.apply import mark_as_taken
+
+            if args.source is None or args.apply:
+                print("error: --taken marks the edited file named by --from as already written into the manifest; "
+                      "it goes with --from and without --apply", file=sys.stderr)
+                return 1
+            source = Path(args.source).expanduser()
+            mark_as_taken(workspace, args.deck, source)
+            print(f"marked {source.name} as taken in, as it is now; the manifest and the deck were not changed")
+            return 0
 
         if args.command == "review" and args.apply:
             from .review.take.apply import ApplyError, apply
