@@ -10,6 +10,9 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+# Holds no records, and git rewrites its index on a mere `git status`: every open page would read everything again
+GIT_NAME = ".git"
+
 
 def file_stamp(path: Path | None) -> tuple[int, int] | None:
     """The size and the time of writing of `path`, or None when there is nothing to look at."""
@@ -26,7 +29,7 @@ def beside_stamp(folder: Path) -> tuple[tuple[str, str, int, int], ...]:
     """What the hidden folders in `folder` hold: each entry's folder, name, size and time of writing."""
     entries = []
     for hidden in _listed(folder):
-        if not (hidden.name.startswith(".") and hidden.is_dir()):
+        if hidden.name == GIT_NAME or not (hidden.name.startswith(".") and hidden.is_dir()):
             continue
         for entry in _listed(hidden.path):
             try:

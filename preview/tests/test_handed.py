@@ -270,3 +270,21 @@ def test_open_pages_are_told_when_a_record_is_written_beside_the_decks(
     later(record)
     decks.rescan_and_rerender()
     assert decks.version == first + 2
+
+
+@pytest.mark.parametrize("written", [".git/index", ".git"])  # a repository, and a worktree's file of that name
+def test_git_beside_the_decks_is_no_record(
+        decks: st.DeckSet, editor: HandedEditor, talk: Path, placed: Path, monkeypatch: pytest.MonkeyPatch,
+        written: str) -> None:
+    monkeypatch.setattr(decks, "_rerender_one", lambda *args: None)
+    path = talk.parent / written
+    path.parent.mkdir(exist_ok=True)
+    path.write_bytes(b"as it was")
+    decks.rescan_and_rerender()
+    first = decks.version
+    path.write_bytes(b"written again by git")
+    decks.rescan_and_rerender()
+    assert decks.version == first
+    editor.hand(talk, placed / "talk.pptx")  # a record is still told
+    decks.rescan_and_rerender()
+    assert decks.version == first + 1
