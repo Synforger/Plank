@@ -20,8 +20,15 @@ description: Build or change a slide deck with the `deck` command. Use when aske
 指摘を受けた直後ほど飛ばす。頁 1 枚を直すだけの頼みでも、1 (= 材料)・2 (= 同じ資料の頁を見本に)・5 (= 頼みの行の表)・
 8 (= 全頁を見る)・10 (= 辻褄)・11 (= 頼みの行ごとの触れた頁) は踏む。
 
-0. **ツールを更新したら `task refresh`** ― この folder の task の口と手順書 (= このファイル) は `init` の
-   時点の物。新しい口は配り直すまで届かない (= 案件の file には触らない)
+0. **手順書と task の口は、組む時に道具の版になる** ― manifest から組む `task build` は、組む前に、手の入っていない
+   道具の file (= この手順書・`Taskfile.yml`・`_README.md`) を新しくし、前の版を `.deck/replaced/<時刻>/` に控える
+   (= 案件の file には触らない。`--out` の試しと、古い名前の状態の folder しか無い案件は、違うと言うだけ)。
+   - **`the deck skill changed` の行が出たら、この手順書を読み直してから続ける**
+   - 手を入れた道具の file が 1 つでも在ると、何も替えずに file の名前を言う。`task refresh` で消える行を見て、
+     案件の物は `Taskfile.project.yml` へ移す
+   - `this toolkit does not know the version of` の行が出たら、案件の手順書はこの道具より新しいかもしれない。道具を
+     新しくして組み直す。この道具の版に戻してよいと分かった時だけ `task refresh`
+   - 道具を更新した直後は、手を付ける前に `task refresh` を打つと、始めから新しい手順で考えられる
 1. **材料を最後まで読む** ― 計画書・報告書・引き継ぎの資料・前の回の資料と manifest (= 頁ごとの `why` に、
    前に決めた方針が在る)・案件の説明のページ・前の会話で決めた事。途中で止めて組み始めない
    (= 全体を掴まずに組んだ頁は、章の筋から外れ、前に決めた事を落とす)。`task show` が案件の置き場を出す。
@@ -112,7 +119,11 @@ description: Build or change a slide deck with the `deck` command. Use when aske
     頁の番号が全部 1 つ大きく出る)。⚠ **エージェントが PowerPoint を画面で起動して書き出さない** (= 人の画面を奪い、
     人が操作しないと進まない)。PowerPoint は行の頭に「)」「、」が来る折り返しを出すので、
     括弧の前と読点の後で折れそうな所は、manifest の `\n` で折る位置を先に決めておく (= `reference.md` の「名前の中の改行」)
-13. **人が PowerPoint で直したら取り込む** ― `task review -- w1.pptx --apply`。**取り込みはエージェントの
+    **人に渡す pptx は `task hand -- w1 --to <folder>` で作る** (= 資料をそのまま送らず、`cp` もしない)。作成者を案件の
+    設定の名前にした写しを `w1-<日付>.pptx` で置き、渡した中身を控える (= `reference.md` の「渡す写し」)
+13. **人が PowerPoint で直したら取り込む** ― `task review -- w1.pptx --apply`。渡した写しを直された時と、別の
+    名前で保存された時は `task review -- w1 --from <その file> --apply` (= `build` の終わりの `note` の行が file の
+    名前を言う)。**取り込みはエージェントの
     仕事で、人に残さない。**文言は宣言か `replace` へ、絵は `assets/` と `pictures` へ、それ以外
     (= 位置・大きさ・書式・新しい場所の文字・足した頁) はその頁を人が直した版からの `import` にする。
     **`compose` で書いた頁**は、直した図形の名前 (= `pam:<印か部品>:<マスの道>:<番号>`) が言うマスの宣言の中へ戻す
@@ -125,6 +136,8 @@ description: Build or change a slide deck with the `deck` command. Use when aske
     無くし、好みはその頁に留める (= 見分け方と、それぞれにする事は `craft.md` の「人の手の直しを分ける」)
 14. **同じ形を 2 回書いたら上げる** ― `task promote -- <名前> w1:5 w2:7`。
     ⚠ **3 回目を複製で書かない。**前の世代は上げずに複製し続け、同じ頁の手書きが溜まった
+15. **出来を数で見る** ― `task tally` が、資料ごとの組んだ回数、検査の当たり (= 最初の回と最後の回)、取り込んだ手の
+    直しの頁の数を出す (= `reference.md` の「資料の出来を数える」)。会話で言われた直しは数に入らない
 
 ## 同じ形の頁は recipe にする
 

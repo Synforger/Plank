@@ -96,6 +96,14 @@ tasks:
     cmds:
       - '{{.MAKER}} check . {{.CLI_ARGS}}'
 
+  tally:
+    desc: 資料の出来を数で出す。検査の当たりと、取り込んだ手の直し (= task tally、task tally -- --json)
+    deps: [toolkit]
+    # `--json` の出力をそのまま読めるように、打った命令の行を前に出さない
+    silent: true
+    cmds:
+      - '{{.MAKER}} tally . {{.CLI_ARGS}}'
+
   compare:
     desc: 2 つの版で変わった頁を出す (= task compare -- 前.pptx 後.pptx --asked 3,5-7)
     deps: [toolkit]
@@ -115,6 +123,12 @@ tasks:
     deps: [toolkit]
     cmds:
       - '{{.MAKER}} review . {{.CLI_ARGS}}'
+
+  hand:
+    desc: 人に渡す写しを作って folder に置く (= task hand -- w1 --to <folder>)
+    deps: [toolkit]
+    cmds:
+      - '{{.MAKER}} hand . {{.CLI_ARGS}}'
 
   refresh:
     desc: 更新したツールの task と手順書を、この案件に入れる

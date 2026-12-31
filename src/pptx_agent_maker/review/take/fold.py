@@ -23,7 +23,12 @@ def keep_safe(deck: Path) -> Path | None:
     deck = Path(deck)
     if not touched_by_hand(deck):
         return None
-    shelf = deck.parent / EDITS
+    return keep_copy(deck, deck.parent)
+
+
+def keep_copy(deck: Path, beside: Path) -> Path:
+    """Copy a deck, under its name and the time, into the folder of edited versions in `beside`."""
+    shelf = beside / EDITS
     shelf.mkdir(parents=True, exist_ok=True)
     stamped = shelf / f"{deck.stem}-{datetime.now():%Y%m%d-%H%M%S}{deck.suffix}"
     shutil.copy2(deck, stamped)

@@ -18,6 +18,11 @@
 取り込んだ頁と、人の手を通って直されなかった頁 (= `kept`) は、1 頁 1 行で `.deck/reviews.jsonl` に残す (= `history.py`)。直す前の版 (= 道具が
 最後に焼いた版) は取り込みの最後に手直し版で上書きされるので、手直し版の控えの隣に `-built` を付けて写す。
 
+**別の場所の file (= `--from`。渡した写しや、別の名前で保存した版)** からも取り込める。比べる元は
+`baseline.py` が決め、直す前と後の版と記録は資料の側に置き、file の在る folder には何も書かない。取り込んだ
+中身は `handed.json` に印を残す (= 知らせと取り込みが 2 度目を言わない)。直しを手で manifest に書き写した時は、
+`--taken` が印だけを残す (= manifest も資料も書き換えない)。
+
 ⚠ **書く前に焼き直して、手直し版と全頁の文言と絵が一致することを確かめる。**1 か所でも
 違えば 1 file も書かずに止める (= 取り込んだつもりで直しが消える、を作らない)。
 """
@@ -26,6 +31,7 @@ from __future__ import annotations
 
 import difflib
 import os
+import shlex
 import shutil
 import tempfile
 import tomllib
@@ -45,12 +51,14 @@ from ...deck.build import build
 from ...deck.pages.swap import NS, pictures
 from ...project.files.manifest import Manifest, ManifestError
 from ...project.files.recipes import dump, page_block_end, toml_key
+from .baseline import baseline
 from .drawn import CHART_NS, DrawnShape, chart_part, plain, read_shapes
-from .fold import keep_safe
+from .fold import keep_copy, keep_safe
 from .placed import place_edit, set_once
 from ..diff.compare import page_changes
+from ..handed import HandedCopy, mark_taken, taken
 from ..history import record
-from ..ledger import last_machine_build, remember, touched_by_hand
+from ..ledger import built, digest, last_machine_build, remember, touched_by_hand
 
 class ApplyError(ValueError):
     """The edit cannot be taken in without losing some of it."""
@@ -66,6 +74,8 @@ class Applied:
     #: 取り込んだ頁ごとの記録の行 (= `history.record` が書く。資料・時刻・前後の版は書く時に足す)
     rows: list[dict] = field(default_factory=list)
     recorded_at: Path | None = None
+    #: 直した版が別の場所の file だった (= 資料そのものは直す前のままで、組み直しが要る)
+    from_elsewhere: bool = False
 
 
 @dataclass(frozen=True)
@@ -92,20 +102,31 @@ class _Page:
     drawn: tuple[DrawnShape, ...] = ()
 
 
-def apply(workspace, deck_name: str) -> Applied:
-    """Fold a hand-edited deck back into the manifest that builds it."""
-    edited = workspace.out(deck_name if deck_name.endswith(".pptx") else f"{deck_name}.pptx")
-    if not touched_by_hand(edited):
-        raise ApplyError(f"{edited.name} is as the toolkit built it — nothing to take in")
-    reference = last_machine_build(edited)
+def apply(workspace, deck_name: str, source: Path | None = None) -> Applied:
+    """Fold a hand-edited deck back into the manifest that builds it.
+
+    `source` is an edited version kept under another name or in another folder; the deck itself and that folder
+    are then left as they are.
+    """
+    deck = _deck_of(workspace, deck_name)
+    if source is not None and source.resolve() == deck.resolve():
+        source = None
+    if source is None:
+        edited = deck
+        if not touched_by_hand(deck):
+            raise ApplyError(f"{deck.name} is as the toolkit built it — nothing to take in")
+        reference = last_machine_build(deck)
+    else:
+        edited, reference = source, _edited_from(deck, source)
     if reference is None:
-        raise ApplyError(f"there is no copy of what the toolkit last built as {edited.name}")
-    manifest_path = _manifest_for(workspace, edited.name)
+        raise ApplyError(f"there is no copy of what the toolkit last built as {deck.name} — for an edited version "
+                         "kept under another name, name the deck that was built and pass this file with --from")
+    manifest_path = _manifest_for(workspace, deck.name)
     manifest = Manifest.load(manifest_path)
     raw_pages = tomllib.loads(manifest_path.read_text(encoding="utf-8")).get("pages", [])
 
     result = Applied(manifest=manifest_path)
-    shelved = keep_safe(edited)
+    shelved = keep_safe(deck) if source is None else keep_copy(source, deck.parent)
     result.kept_at = shelved
     shelf = shelved.relative_to(workspace.root).as_posix()
 
@@ -155,14 +176,76 @@ def apply(workspace, deck_name: str) -> Applied:
     # 直す前の版は、次の remember で手直し版に上書きされる。前後を並べて見られるよう、控えの隣に写す
     before = shelved.with_name(f"{shelved.stem}-built{shelved.suffix}")
     shutil.copy2(reference, before)
-    common = {"at": datetime.now().astimezone().isoformat(timespec="seconds"), "deck": edited.name,
+    common = {"at": datetime.now().astimezone().isoformat(timespec="seconds"), "deck": deck.name,
               "manifest": manifest_path.name, "before": before.relative_to(workspace.root).as_posix(),
               "after": shelf}
-    result.recorded_at = record(edited, [{**common, **row} for row in result.rows])
-    # 手直し版を「最後に焼いた版」として覚える (= 次の build は、同じ中身で焼き直して上書きできる。
-    # 開いている PowerPoint の file にはここで書かない)
-    remember(edited)
+    result.recorded_at = record(deck, [{**common, **row} for row in result.rows])
+    if source is None:
+        # 手直し版を「最後に焼いた版」として覚える (= 次の build は、同じ中身で焼き直して上書きできる。
+        # 開いている PowerPoint の file にはここで書かない)
+        remember(edited)
+    else:
+        # ⚠ 別の場所の file は `remember` しない (= その folder に状態の folder が出来る)
+        mark_taken(deck.parent, digest(shelved))
+        result.from_elsewhere = True
     return result
+
+
+def mark_as_taken(workspace, deck_name: str, source: Path) -> None:
+    """Mark what `source` holds now as taken in, after its edits were written into the manifest by hand.
+
+    Neither the manifest nor the deck is changed. A later edit of the file gives it other content, which is told
+    of again.
+    """
+    deck = _deck_of(workspace, deck_name)
+    if source.resolve() == deck.resolve():
+        raise ApplyError(f"{deck.name} is the deck itself, and a build stops on it while it holds a hand edit — "
+                         "take it in with --apply, or delete it and build again")
+    found, reference, _copy = _new_edit(deck, source)
+    if reference is None:
+        raise ApplyError(f"there is no copy of what the toolkit last built as {deck.name}")
+    mark_taken(deck.parent, found)
+
+
+def _deck_of(workspace, deck_name: str) -> Path:
+    return workspace.out(deck_name if deck_name.endswith(".pptx") else f"{deck_name}.pptx")
+
+
+def _new_edit(deck: Path, source: Path) -> tuple[str, Path | None, HandedCopy | None]:
+    """The digest of `source`, the version of `deck` it was edited from, and its record as a handed copy.
+
+    Raises when the file holds no edit that is still to be taken in.
+    """
+    if not source.is_file():
+        raise ApplyError(f"no file at {source}")
+    found = digest(source)
+    if found in taken(deck.parent):
+        raise ApplyError(f"{source.name} has already been taken in")
+    reference, copy = baseline(deck, source)
+    if found in set(built(deck.parent).values()) | ({copy.sha256} if copy else set()):
+        raise ApplyError(f"{source.name} is as the toolkit made it — nothing to take in")
+    return found, reference, copy
+
+
+def _edited_from(deck: Path, source: Path) -> Path | None:
+    """The version of `deck` to read the edits of `source` against, when they can still be taken in."""
+    _found, reference, copy = _new_edit(deck, source)
+    current = last_machine_build(deck)
+    # ⚠ **渡した後に組み直した資料へ、古い写しの直しを写すと、直した頁で新しい中身が黙って戻る。**
+    if (copy is not None and current is not None and copy.deck_sha256 != digest(current)
+            and (reference == current or not _same_pages(reference, current))):
+        again = f"task review -- {shlex.quote(deck.stem)} --from {shlex.quote(str(source))}"
+        raise ApplyError(
+            f"{deck.name} has been built again since {source.name} was handed out, so its edits cannot be taken "
+            f"in without undoing what changed; nothing was written. See the edits with `{again}`, write them into "
+            f"the manifest, then mark the file with `{again} --taken`")
+    return reference
+
+
+def _same_pages(one: Path, other: Path) -> bool:
+    """Whether two versions of a deck read and show the same, page by page."""
+    first, second = _pages(one), _pages(other)
+    return len(first) == len(second) and all(_read_as(a, b) is None for a, b in zip(first, second))
 
 
 def _take(i, j, old: _Page, new: _Page, raw: dict, manifest: Manifest, workspace,

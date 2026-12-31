@@ -411,6 +411,17 @@ def main(argv: list[str] | None = None) -> int:
                                "manifest can say them, the edited page itself where it cannot")
     reviewed.add_argument("--against", default=None,
                           help="the machine-built deck to compare with (default: the last shelved copy)")
+    reviewed.add_argument("--from", dest="source", default=None, metavar="PPTX",
+                          help="an edited version kept under another name or elsewhere (= a handed copy, a "
+                               "\"save as\"): read its edits, and leave its folder as it is")
+    reviewed.add_argument("--taken", action="store_true",
+                          help="with --from, after writing its edits into the manifest by hand: only mark the file "
+                               "as taken in, so a build stops telling of it")
+
+    handing = sub.add_parser("hand", help="put a copy of a built deck in a folder, to give to someone")
+    handing.add_argument("path", help="the project folder")
+    handing.add_argument("deck", help="a built deck in the project")
+    handing.add_argument("--to", required=True, metavar="FOLDER", help="the folder the copy goes into")
 
     compared = sub.add_parser("compare", help="compare two versions of a deck: the pixels that differ on each page, and what was added, removed or moved")
     compared.add_argument("before", help="the deck as it was")
@@ -418,6 +429,13 @@ def main(argv: list[str] | None = None) -> int:
     compared.add_argument("--asked", metavar="PAGES",
                           help="the pages that were asked to change, by the numbers printed on them (e.g. 3,5-7): say "
                                "which other pages changed and which of these did not, and end with 0 when there is neither")
+
+    counted = sub.add_parser("tally", help="count how the decks came out: check hits at first and at last, and "
+                                           "the hand edits taken in")
+    counted.add_argument("path", help="the project folder")
+    counted.add_argument("--json", action="store_true", help="print the counts as JSON")
+    counted.add_argument("--names", action="store_true",
+                         help="name each deck by its manifest (left out by default: the output leaves the project)")
 
     args = parser.parse_args(argv)
     try:
@@ -494,6 +512,19 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         workspace = Workspace.load(args.path)
+        if args.command == "hand":
+            _use_checkout_preview()  # 機械の設定の folder は、プレビューの部品が引く
+            from .project.commands.hand import hand
+
+            print(f"handed out {hand(workspace, _deck_path(workspace, args.deck), Path(args.to))}")
+            return 0
+
+        if args.command == "tally":
+            from .project.commands.tally import tally
+
+            print(tally(workspace, as_json=args.json, names=args.names))
+            return 0
+
         if args.command == "show" and args.page:
             from .deck.pages.swap import SwapError, describe
 
@@ -689,11 +720,23 @@ def main(argv: list[str] | None = None) -> int:
         from ._common.slide import first_slide_number
         from .checks import report, run_all, run_built, stopping
 
+        if args.command == "review" and args.taken:
+            from .review.take.apply import mark_as_taken
+
+            if args.source is None or args.apply:
+                print("error: --taken marks the edited file named by --from as already written into the manifest; "
+                      "it goes with --from and without --apply", file=sys.stderr)
+                return 1
+            source = Path(args.source).expanduser()
+            mark_as_taken(workspace, args.deck, source)
+            print(f"marked {source.name} as taken in, as it is now; the manifest and the deck were not changed")
+            return 0
+
         if args.command == "review" and args.apply:
             from .review.take.apply import ApplyError, apply
 
             try:
-                done = apply(workspace, args.deck)
+                done = apply(workspace, args.deck, Path(args.source).expanduser() if args.source else None)
             except (ApplyError, ManifestError) as error:
                 print(f"error: {error}", file=sys.stderr)
                 return 1
@@ -703,23 +746,37 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  {note}")
             print("  checked: built again, every page reads and shows as it was edited")
             print(f"  recorded page by page in {done.recorded_at.relative_to(workspace.root)}")
+            if done.from_elsewhere:
+                print(f"  the deck itself is still the version before the edit: task build -- {done.manifest.stem}")
             return 0
 
         if args.command == "review":
             from .review import as_manifest_entries, changes, frame_changes, keep_safe, last_machine_build, moves
 
             edited = _deck_path(workspace, args.deck)
+            deck, source = edited, Path(args.source).expanduser() if args.source else None
+            if source is not None:
+                from .review.take.baseline import baseline
+
+                if not source.is_file():
+                    print(f"error: no file at {source}", file=sys.stderr)
+                    return 1
+                edited = source
             # ⚠ **比べる相手を先に確かめてから退避する。**先に控えを取っていた間は、
             # 相手が無くて失敗した回でも控えだけが増え、その控えを渡すとまた控えが
             # できて入れ子になった (= 失敗した操作が跡を残さないのが筋)。
-            reference = Path(args.against) if args.against else last_machine_build(edited)
+            if args.against:
+                reference = Path(args.against)
+            else:
+                reference = baseline(deck, source)[0] if source is not None else last_machine_build(edited)
             if reference is None:
                 print(f"error: nothing to compare {edited.name} against. The toolkit keeps "
                       "one copy of what it last built beside the deck; there is none here.\n"
-                      "       Pass the deck the toolkit built (not a copy of it), or name a "
-                      "reference with --against.", file=sys.stderr)
+                      "       Pass the deck the toolkit built, with an edited version of it as --from, or "
+                      "name a reference with --against.", file=sys.stderr)
                 return 1
-            shelved = keep_safe(edited)
+            # 別の場所の file は控えを取らない (= その folder には何も書かない)
+            shelved = None if source is not None else keep_safe(edited)
             if shelved:
                 print(f"kept a copy at {shelved}")
             from .review import compare_parts, render_parts
@@ -754,8 +811,12 @@ def main(argv: list[str] | None = None) -> int:
             return 1 if stopping(findings) else 0
 
         from .deck.build import build, figureless_lines, theme_of
+        from .project.commands.refresh import refresh_for_build
 
         manifest = Manifest.load(workspace.manifest(args.manifest))
+        # 組む前に、案件に写した手順書と task を新しくする (= 古い手順で組んだまま気づかない)
+        for line in refresh_for_build(workspace.root, trial=args.out is not None):
+            print(line)
         built_deck = build(workspace, manifest, out=args.out)
         first_number = first_slide_number(built_deck)
         counted = f"; the page numbers printed start at {first_number}" if first_number != 1 else ""
@@ -763,19 +824,24 @@ def main(argv: list[str] | None = None) -> int:
         # 図の規則を `no_figure` で通した頁は、通した言葉ごと 1 行ずつ (= 検査を飛ばした時も出す)
         for line in figureless_lines(manifest, first_number):
             print(line)
-        # 案件に写した手順書と task が、このツールの物と違えば言う (= 古い手順で組んだまま気づかない)
-        from .project.commands.refresh import stale
+        code = 0
+        if not args.skip_checks:
+            # 焼いた deck を読み直す検査と、manifest を読む検査を、1 つの報告に並べる
+            theme = theme_of(workspace, manifest)
+            findings = run_built(built_deck, manifest, theme, _checks(workspace, manifest, theme))
+            print(report(findings, declared=True, first_number=first_number))
+            if args.out is None:  # 試しに組んだ回は数えない
+                from .review.builds import record_build
 
-        if differ := stale(workspace.root):
-            print(f"note: {len(differ)} of the toolkit's files in this project differ from this toolkit's "
-                  f"(the deck skill, the Taskfile) — `task refresh` takes them, keeping the ones it replaces")
-        if args.skip_checks:
-            return 0
-        # 焼いた deck を読み直す検査と、manifest を読む検査を、1 つの報告に並べる
-        theme = theme_of(workspace, manifest)
-        findings = run_built(built_deck, manifest, theme, _checks(workspace, manifest, theme))
-        print(report(findings, declared=True, first_number=first_number))
-        return 1 if stopping(findings) else 0
+                if unwritten := record_build(workspace, manifest, findings):
+                    print(unwritten, file=sys.stderr)
+            code = 1 if stopping(findings) else 0
+        # 直された写しと、別の名前で保存された版 (= 知らせるだけで、組むのは止めない)
+        from .review.unnoticed import notes
+
+        for line in notes(workspace, manifest):
+            print(line)
+        return code
     except (WorkspaceError, ManifestError, FileExistsError, FileNotFoundError,
             ValueError, IndexError, RuntimeError) as error:
         print(f"error: {error}", file=sys.stderr)

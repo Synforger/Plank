@@ -103,8 +103,11 @@ cd <project-dir> && task build -- example
 
 Installed without `--editable`, the machine runs the copy made at install time, and a pull of the
 checkout changes nothing until the toolkit is installed again. A project keeps the copies of the
-toolkit's tasks and deck skill `init` made; `build` says when they differ from the toolkit's, and
-`task refresh` takes the new ones.
+toolkit's tasks and deck skill `init` made. A build from a manifest brings them up to date before it
+builds, keeps the ones it replaces, and prints where they are. It replaces none when one was edited in
+the project or is in a version this toolkit does not know: it says why, and builds all the same. A trial
+build (`--out`), and a project whose state folder still has its previous name, are only told that the
+copies differ. `task refresh` takes the new ones by hand.
 
 ## The look belongs to the project, the layout to the toolkit
 
@@ -193,8 +196,15 @@ python3 -m pptx_agent_maker preview <folder>         # every project under it, c
 python3 -m pptx_agent_maker preview                  # what ~/.config/pptx-agent-maker/preview.toml offers
 #   …/?only=<label> shows that one project with no chooser, whatever other pages pick
 python3 -m pptx_agent_maker review <project-dir> w1 --apply  # take a PowerPoint edit back in
+python3 -m pptx_agent_maker review <project-dir> w1 --from copy.pptx --apply  # the same, from a copy or a "save as"
+python3 -m pptx_agent_maker hand <project-dir> w1 --to <folder>  # put a dated copy to give to someone, and remember it
 python3 -m pptx_agent_maker compare before.pptx after.pptx   # which pages differ, by the pixels (= ends with 1 when one does; --asked 3,5-7 tells the pages asked for from the rest)
 ```
+
+`hand` copies the file itself. To place copies with a command of your own, name it in `hand.toml`, in
+the folder `preview.toml` is in (`~/.config/pptx-agent-maker/`, or
+`$AGENT_PLATFORM_ROOT/config/pptx-agent-maker/` when that is set): `place = "~/bin/put-file"` is run as
+`<command> <copy> <folder>`, and an exit code other than 0 stops the hand-over.
 
 A `workspace.toml` that points inside this repository is refused, and a missing asset stops the
 build rather than being passed on as a path.

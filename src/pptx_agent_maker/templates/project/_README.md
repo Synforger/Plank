@@ -52,6 +52,8 @@ folder を渡すと `specimen.pptx` と、その隣の `workspace.toml` を一�
 | `task titles -- w1` | 題だけを頁の順に並べて出す (= 話が通るかを読む) |
 | `task check -- w1.pptx` | 焼いたものを読み直す |
 | `task review -- w1.pptx` | 人が直した所を部品単位で出す |
+| `task review -- w1 --from <pptx>` | 別の名前の版・渡した写しの直しを出す |
+| `task hand -- w1 --to <folder>` | 人に渡す写しを作って置く |
 | `task preview` | 焼いたものをブラウザで追う |
 | `task show` | この案件が何をどこに置いているか |
 

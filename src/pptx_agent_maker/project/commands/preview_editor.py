@@ -1,7 +1,8 @@
-"""What the live preview calls to reorder the pages of a deck and to tell which decks are versions of one deck.
+"""What the live preview calls to reorder the pages of a deck, to tell which decks are versions of one deck, and to
+find the copy of a deck that was handed out.
 
-The preview declares the shape (`editable`, `move` and `series`) and imports nothing from here; `__main__` hands one in
-when it starts the preview.
+The preview declares the shape (`editable`, `move`, `series` and `handed`) and imports nothing from here; `__main__`
+hands one in when it starts the preview.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from ..._common.slide import read
 from ..files.manifest import Manifest, manifests_building
 from ..files.reorder import reordered
 from ..files.workspace import Workspace, WorkspaceError
+from ...review.handed import newest_of
 from ...review.series import key_of, manifest_that_wrote
 from .move import CheckConfig, MoveError, move_pages
 
@@ -63,6 +65,13 @@ class PreviewEditor:
             return None
         written_by = manifest_that_wrote(workspace.root, pptx.name) or self._builder_of(workspace, pptx)
         return key_of(workspace.root, pptx.name, written_by)
+
+    def handed(self, pptx: Path) -> Path | None:
+        """The newest copy handed out of this deck as it stands now, or None when there is none to give."""
+        try:
+            return newest_of(Path(pptx).resolve())
+        except (ValueError, OSError):
+            return None
 
     def _builder_of(self, workspace: Workspace, pptx: Path) -> str | None:
         """The one manifest whose `out` is this deck, for a deck built before the builds recorded their writes."""

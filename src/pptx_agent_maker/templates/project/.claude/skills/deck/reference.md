@@ -2187,6 +2187,42 @@ stale_properties = false  # 前の資料の残ったプロパティの検査を�
 `[checks.avoid]` はテンプレートの folder の `workspace.toml` にも書ける。テンプレートと案件の両方に書くと
 鍵 (= 使わない語) ごとに重なり、同じ語は案件の代わりの語が勝つ。案件は `false` でテンプレートの語を外せる。
 
+## 資料の出来を数える (= `tally`)
+
+```bash
+task tally              # 資料ごとと検査ごとの数
+task tally -- --json    # 同じ数を JSON で
+task tally -- --names   # どの資料かを manifest の名前で添える (= 手元で見分ける時)
+```
+
+```text
+deck 1
+  builds             3
+  first build hits   long_card 1, loose_picture 4
+  last build hits    loose_picture 1
+  hand edits taken   1
+  pages in them      5 passed unchanged, 2 changed, 0 added, 1 removed
+
+checks, over every deck with a recorded build (fewer / more: how the decks moved, one by one)
+  check          first  last  fewer  more
+  long_card          1     0      1     0
+  loose_picture      4     1      3     0
+Not counted: corrections that were asked for in conversation.
+```
+
+- **数える元は 2 つの記録**。`task build` が検査まで通すたびに、道具の置き場 (`.deck`) の `builds.jsonl` に 1 行 (= 時刻・manifest の名前・
+  頁の数・検査の名前ごとの当たりの数。頁の文や題は残さない) を足し、`review --apply` が同じ場所の `reviews.jsonl` に
+  頁ごとの行を足す。`--out` の試し・`--skip-checks`・頁の並べ替え (`move`) の回は残らない
+- **資料は manifest 1 つが 1 本** (= 次の回の manifest は別の資料)。記録に出た順に `deck 1`・`deck 2` と呼ぶ。
+  出力を案件の外へ貼れるように、名前は `--names` を付けた時だけ出る
+- `first build hits` と `last build hits` は、記録の在る最初の回と最後の回の当たり。途中の回だけで当たった物は出ない
+- 検査の表の `first`・`last` は資料の合計。`fewer` は当たりが減った資料の減った分、`more` は増えた資料の増えた分。
+  数えるのは当たりの数だけなので、`fewer` には頁ごと消した分も入り、1 本の資料の中で直した数と新しく出た数は
+  打ち消し合う
+- `pages in them` は取り込みの記録の行を数える (= 2 回取り込んだ資料の頁は 2 回数える)
+- **記録の無い所は `not recorded`・`none recorded` と言い、0 とは書かない**
+- 会話で言われて直した物は数に入らない
+
 ## 絵の枠を読む
 
 ```bash
@@ -2293,3 +2329,45 @@ changed 2 of 3 pages
   this machine does not have: …`、標準エラー出力)。数も終わりの code も変えない。入っているかは `fc-match` で
   見る (= 無い機械では、見られなかったと 1 行言って比べる)。見るのは頁の字が名指した書体で、`[theme] font`
   を宣言した資料はテーマの書体と食い違うため
+
+## 渡す写し
+
+```bash
+task hand -- w1 --to <folder>
+```
+
+焼いた資料の写しを `w1-<YYYYMMDD>.pptx` の名前で folder に置く (= 同じ名前が在れば `-2`, `-3`。上書きはしない)。
+写しの作成者は `workspace.toml` の `[properties] author` (= 書いていなければ空)、題は 1 頁目の題。人が直したままの
+資料は断るので、先に `task review -- w1 --apply` で取り込む。
+
+渡した中身は、資料の隣の道具の置き場 (`.deck`) の `handed.json` と `handed` の folder に控える (= 中身は資料ごとに
+新しい方から 3 本)。
+
+**置き方は機械の設定で替えられる。**機械の設定の folder (= 場所は道具の README の、命令の一覧の下) の `hand.toml` に書く:
+
+```toml
+place = "~/bin/put-file"
+```
+
+道具は `<命令> <写しの file> <folder>` を shell を通さずに呼ぶ。終了の code が 0 でなければ、その stderr を見せて止まり、
+何も控えない。設定が無ければ、そのまま写す。
+
+## 別の名前で保存された版と、直された写し
+
+`task build` は終わりに、次の file を `note:` の行で言う (= 組むのは止めない。取り込んだ中身は言わない):
+
+- 渡した写しのうち、置いた後に中身が変わった物
+- 資料と同じ folder の pptx のうち、道具が焼いた物でなく、名前が資料の名前で始まるか、道具の目次の部品を持つ物
+  (= 雛形・ほかの manifest の `out`・頁を持ち込む元の資料は除く)
+
+```bash
+task review -- w1 --from <pptx>            # 直した所を出す
+task review -- w1 --from <pptx> --apply    # manifest に取り込む
+task review -- w1 --from <pptx> --taken    # 直しを手で manifest に書き写した後に、取り込み済みと印す (= 何も書き換えない)
+```
+
+比べる元は、渡した写し (= 置いた場所か、同じ名前) なら渡した中身の控え、ほかは最後に焼いた版。file の在る folder には
+何も書かない。取り込んでも資料そのものは直す前のままなので、`task build` で組み直す。渡した後に組み直した資料へは、
+古い写しの直しを取り込まない (= 直した頁で新しい中身が戻る)。その時は `--apply` を外して直しを読み、manifest に書く。
+書き写した後は `task review -- w1 --from <pptx> --taken` を打つ (= `build` が言わなくなる。file がもう一度直されたら、また言う)。
+⚠ 別の名前の版がいつの焼きから作られたかは分からない。組み直す前に保存された版は、`--apply` の前に直しの一覧を読む。
