@@ -247,7 +247,26 @@ def place_pointed(page: Page, plan: Plan, rect: Rect, legend: bool, what: str):
 
     fractions = ((inner.left - frame.left) / frame.width, (inner.top - frame.top) / frame.height,
                  inner.width / frame.width, inner.height / frame.height)
-    return frame, Pinned(fractions, low, high, step, GAP), (*placed, *noted)
+    beside_notes = _name_beside_notes(page, plan, frame, inner, what) if noted else None
+    return frame, Pinned(fractions, low, high, step, GAP, beside_notes), (*placed, *noted)
+
+
+def _name_beside_notes(page: Page, plan: Plan, frame: Rect, inner: Rect, what: str) -> tuple[float, float] | None:
+    """Where the upright name of the category axis starts, as fractions of the frame: in the line kept left of the notes.
+
+    ⚠ **The place is written, not left to the program that draws the chart.** That program puts the name right beside
+    the categories' names and knows nothing of the notes, so a note longer than its category was printed over.
+    """
+    name = plan.titles[1]
+    if not name:
+        return None
+    length = page.theme.width(name)
+    if length > frame.height:
+        raise PageFullError(f"{what}: the axis name {name!r} is {length / pt(1):.0f} pt long and the chart is "
+                            f"{frame.height / pt(1):.0f} pt high — fewer words, or more room")
+    # Level with the middle of the bars, and inside the frame where the name is longer than they are
+    top = min(max(inner.top + (inner.height - length) / 2, frame.top), frame.bottom - length)
+    return page.theme.spacing.gap_s / frame.width, (top - frame.top) / frame.height
 
 
 def _noted(page: Page, plan: Plan, inner: Rect, small: float, what: str) -> tuple[Callout, ...]:

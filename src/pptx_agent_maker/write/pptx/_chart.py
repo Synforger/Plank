@@ -557,15 +557,28 @@ def _inside_the_end(drawn, series: Series, element: Chart, theme: Theme) -> None
 def _hold(chart, inner: tuple[float, float, float, float]) -> None:
     """Write where the plot sits: `c:plotArea`'s first child, as fractions of the chart's frame."""
     area = chart._chartSpace.chart.plotArea
-    layout = area.makeelement(qn("c:layout"), {})
-    manual = layout.makeelement(qn("c:manualLayout"), {})
-    layout.append(manual)
-    for tag, value in (("layoutTarget", "inner"), ("xMode", "edge"), ("yMode", "edge"),
-                       *zip(("x", "y", "w", "h"), (f"{part:.6f}" for part in inner))):
-        manual.append(manual.makeelement(qn(f"c:{tag}"), {"val": value}))
     for existing in area.findall(qn("c:layout")):
         area.remove(existing)
-    area.insert(0, layout)
+    area.insert(0, _layout(area, inner, ("layoutTarget", "inner")))
+
+
+def _layout(holder, parts: tuple[float, ...], *first: tuple[str, str]):
+    """A `c:layout` that holds a part of a chart by its edges: `parts` is x, y (and width, height) of the frame."""
+    layout = holder.makeelement(qn("c:layout"), {})
+    manual = layout.makeelement(qn("c:manualLayout"), {})
+    layout.append(manual)
+    for tag, value in (*first, ("xMode", "edge"), ("yMode", "edge"),
+                       *zip(("x", "y", "w", "h"), (f"{part:.6f}" for part in parts))):
+        manual.append(manual.makeelement(qn(f"c:{tag}"), {"val": value}))
+    return layout
+
+
+def _hold_name(axis, place: tuple[float, float]) -> None:
+    """Write where an axis's name starts, in the `c:layout` that stands after its words."""
+    title = axis._element.find(qn("c:title"))
+    for existing in title.findall(qn("c:layout")):
+        title.remove(existing)
+    title.find(qn("c:tx")).addnext(_layout(title, place))
 
 
 def _pin(chart, element: Chart) -> None:
@@ -576,6 +589,8 @@ def _pin(chart, element: Chart) -> None:
     """
     pinned = element.pinned
     _hold(chart, pinned.inner)
+    if pinned.beside is not None:
+        _hold_name(chart.category_axis, pinned.beside)
     primary(chart).minimum_scale = pinned.low
     primary(chart).maximum_scale = pinned.high
     primary(chart).major_unit = pinned.step

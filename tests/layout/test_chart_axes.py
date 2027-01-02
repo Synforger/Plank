@@ -147,6 +147,30 @@ class RoomForTheNames(unittest.TestCase):
         self.assertAlmostEqual(inner(plain)[1] + inner(plain)[3] - LINE - S.gap_s, inner(below)[1] + inner(below)[3],
                                delta=1)
 
+    def test_beside_notes_the_name_up_is_held_left_of_the_longest_note(self) -> None:
+        """⚠ **The program that draws the chart knows nothing of the notes**: left to it, the name went over a long one."""
+        keys = {"notes": ["a note much longer than the name of its bar", "", "three", ""], "y": "Quarter"}
+        chart = a_chart("bar", **keys)
+        left, top = chart.pinned.beside
+        ends = chart.frame.left + left * chart.frame.width + LINE
+        self.assertLessEqual(ends, min(callout.words.left for callout in chart.callouts))
+        middle = top * chart.frame.height + DEFAULT.width("Quarter") / 2
+        _x, y, _width, height = chart.pinned.inner
+        self.assertAlmostEqual((y + height / 2) * chart.frame.height, middle, delta=1)
+
+        name = re.search(r"<c:title>.*?</c:title>", axis(written(chart)[0], "catAx"), re.S).group(0)
+        self.assertIn(f'<c:x val="{left:.6f}"/><c:y val="{top:.6f}"/>', name)
+        self.assertLess(name.index("</c:tx>"), name.index("<c:layout>"), "PowerPoint repairs a title out of order")
+
+    def test_without_notes_the_name_up_is_left_to_powerpoint(self) -> None:
+        self.assertIsNone(a_chart("bar", callouts=self.CALLOUT, y="Quarter").pinned.beside)
+        self.assertIsNone(a_chart("bar", notes=["one", "", "three", ""]).pinned.beside)
+
+    def test_a_name_up_longer_than_the_chart_is_high_stops_the_page(self) -> None:
+        with self.assertRaises(PageFullError) as stopped:
+            a_chart("bar", notes=["one", "", "three", ""], y="a name that goes on " * 20)
+        self.assertIn("fewer words, or more room", str(stopped.exception))
+
     def test_a_bar_chart_counts_the_name_across_when_it_asks_whether_its_bars_are_tall_enough(self) -> None:
         """名前の 1 行を数えずに、帯が名前の 1 行ちょうどの横棒が通ると、PowerPoint の側で名前どうしが重なる。"""
         page = Page("t", DEFAULT, needs_figure=False)

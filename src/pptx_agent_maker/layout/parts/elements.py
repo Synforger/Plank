@@ -330,6 +330,8 @@ class Pinned:
     step: float
     #: 項目どうしの間 (= 棒 1 本の幅に対する百分率)
     gap: int = 150
+    #: 縦の軸の名前 (= 縦書き) の左上。グラフの枠に対する比で x, y。None なら描く側が項目の名前のすぐ左に置く
+    beside: tuple[float, float] | None = None
 
 
 @dataclass(frozen=True)
